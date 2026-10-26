@@ -113,14 +113,14 @@ export class Items {
       g.position.set(...p);
       const mat = new THREE.MeshPhysicalMaterial({
         color: col.clone().lerp(new THREE.Color('#ffffff'), 0.25), metalness: 0, roughness: 0.05, transmission: 0.6, thickness: 0.4, ior: 2.0,
-        dispersion: 3, emissive: col, emissiveIntensity: 1.6, clearcoat: 1, specularIntensity: 1,
+        dispersion: 3, emissive: col, emissiveIntensity: 2.6, clearcoat: 1, specularIntensity: 1,
       });
       const mesh = new THREE.Mesh(this.gemGeo, mat);
-      mesh.scale.setScalar(0.9);
+      mesh.scale.setScalar(1.25);
       mesh.castShadow = true;
       g.add(mesh);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: col.clone().multiplyScalar(2.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      halo.scale.setScalar(1.6);
+      halo.scale.setScalar(2.2);
       halo.name = 'halo';
       g.add(halo);
       this.disposables.push(mat, halo.material);
@@ -232,7 +232,7 @@ export class Items {
       // keep the halo readable from far away
       const halo = g.children[1] as THREE.Sprite;
       const d = camPos.distanceTo(g.position);
-      halo.scale.setScalar(1.4 + Math.max(0, d - 15) * 0.045);
+      halo.scale.setScalar(2.0 + Math.max(0, d - 12) * 0.06);
       (halo.material as THREE.SpriteMaterial).opacity = 0.85 + Math.sin(time * 3 + i) * 0.15;
     }
     for (let i = 0; i < this.powerups.length; i++) {

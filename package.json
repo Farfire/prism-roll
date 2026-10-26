@@ -68,8 +68,7 @@
           ]
         }
       ],
-      "category": "public.app-category.games",
-      "icon": "build/icon.icns"
+      "category": "public.app-category.games"
     },
     "dmg": {
       "title": "PRISM ROLL"

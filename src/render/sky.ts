@@ -88,7 +88,7 @@ void main() {
       float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
       float t = t0 + dt * jitter;
       float cosT = dot(d, uSunDir);
-      float phase = mix(hg(cosT, 0.6), hg(cosT, -0.25), 0.3) * 4.0 * 3.14159;
+      float phase = mix(hg(cosT, 0.45), hg(cosT, -0.2), 0.35) * 4.0 * 3.14159 * 0.65;
       vec3 lum = vec3(0.0);
       float T = 1.0;
       for (int i = 0; i < 96; i++) {

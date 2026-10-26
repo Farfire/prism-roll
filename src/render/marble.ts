@@ -135,8 +135,8 @@ export class MarbleView {
       });
     switch (id) {
       case 'catseye': {
-        mat = glass('#ffffff', '#e8fbff', 1.2, 2.5);
-        this.addVanes(['#ff7a1a', '#ffd04a', '#d9301a'], 3);
+        mat = glass('#ffffff', '#f0fcff', 3.0, 3.5);
+        this.addVanes(['#ff5a14', '#ffb52e', '#e8261c', '#ff8a1e'], 4);
         this.addBubbles(5, 0.012);
         break;
       }
@@ -197,8 +197,9 @@ export class MarbleView {
       for (let i = 0; i <= segU; i++) {
         const t = i / segU; // along the vane, through the centre
         const y = (t - 0.5) * 2 * r;
-        const halfW = Math.sqrt(Math.max(0, r * r - y * y)) * 0.92;
-        const twist = phase + (t - 0.5) * 1.8;
+        // narrow, tapered vane (a classic cat's-eye ribbon) inside clear glass
+        const halfW = Math.sqrt(Math.max(0, r * r - y * y)) * 0.34 * (0.6 + 0.4 * Math.sin(t * Math.PI));
+        const twist = phase + (t - 0.5) * 2.6;
         for (let j = 0; j <= segV; j++) {
           const s = (j / segV) * 2 - 1;
           const w = s * halfW;
@@ -215,7 +216,7 @@ export class MarbleView {
       g.setIndex(idx);
       g.computeVertexNormals();
       const m = new THREE.MeshStandardMaterial({
-        color: colors[v % colors.length], emissive: new THREE.Color(colors[v % colors.length]), emissiveIntensity: 0.35,
+        color: colors[v % colors.length], emissive: new THREE.Color(colors[v % colors.length]), emissiveIntensity: 0.6,
         roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(g, m);

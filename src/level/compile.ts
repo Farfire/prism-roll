@@ -1,7 +1,7 @@
 // Compile a LevelDef into render geometry + a physics World. Pure TS: runs in Node for tests.
 
 import { GeomBuilder } from './geom';
-import { MaterialTable, BuildCtx, buildTrack, buildBlock, buildColumn, buildArch, buildStairs, roundedBox } from './builders';
+import { MaterialTable, BuildCtx, buildTrack, buildBlock, buildColumn, buildArch, buildStairs, buildSpire, roundedBox } from './builders';
 import type { LevelDef, MoverSpec, Vec3 } from './types';
 import { TriMesh } from '../physics/mesh';
 import { World, MoverDef, ForceVolume } from '../physics/world';
@@ -64,6 +64,7 @@ export function compileLevel(def: LevelDef): CompiledLevel {
       case 'column': buildColumn(ctx, p); break;
       case 'arch': buildArch(ctx, p); break;
       case 'stairs': buildStairs(ctx, p); break;
+      case 'spire': buildSpire(ctx, p); break;
       case 'prop': break; // render-side
     }
   }

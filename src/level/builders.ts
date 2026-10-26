@@ -2,7 +2,7 @@
 // both the renderer and the collision world.
 
 import { GeomBuilder, faceNormal } from './geom';
-import type { TrackPiece, BlockPiece, ColumnPiece, ArchPiece, StairsPiece, Vec3 } from './types';
+import type { TrackPiece, BlockPiece, ColumnPiece, ArchPiece, StairsPiece, SpirePiece, Vec3 } from './types';
 import { surfaceId, type SurfaceKind } from '../physics/constants';
 
 type V = number[];
@@ -656,8 +656,30 @@ export function buildArch(ctx: BuildCtx, a: ArchPiece): void {
   // pier bottoms
   quadN([tr(-halfW, 0, -d), tr(-r, 0, -d), tr(-r, 0, d), tr(-halfW, 0, d)], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
   quadN([tr(r, 0, -d), tr(halfW, 0, -d), tr(halfW, 0, d), tr(r, 0, d)], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  // keystone accent
-  roundedBox(ctx, tr(0, spring + r + 0.05, 0), [Math.max(0.3, r * 0.18), Math.max(0.4, r * 0.25), a.thickness * 1.08], [0, a.rotY ?? 0, 0], a.mat ?? 'stone', 'default', 0.03, false);
+  // Classical detail: voussoirs around the opening (slightly proud of both faces, with a bigger
+  // keystone), impost bands at the springing line, and a cornice on top.
+  const vm = a.mat ?? 'stone';
+  const vCount = Math.max(7, Math.round((Math.PI * r) / 0.75) | 1);
+  const band = Math.min(0.55, r * 0.22 + 0.15);
+  for (let i = 0; i < vCount; i++) {
+    const t = Math.PI - ((i + 0.5) / vCount) * Math.PI;
+    const key = i === (vCount - 1) / 2;
+    const rr = r + band / 2;
+    const cx = Math.cos(t) * rr, cyv = spring + Math.sin(t) * rr;
+    const len = ((Math.PI * rr) / vCount) * 0.9;
+    const deg = ((t - Math.PI / 2) * 180) / Math.PI; // rotate about the wall normal
+    const p = tr(cx, cyv, 0);
+    const size = [len, band * (key ? 1.35 : 1), a.thickness + (key ? 0.2 : 0.1)];
+    // local box rotated about Z (wall normal) then about Y (wall yaw)
+    roundedBox(ctx, p, [size[1], size[0], size[2]], [0, a.rotY ?? 0, deg + 90], vm, 'default', 0.025, false);
+  }
+  for (const side of [-1, 1]) {
+    const x = side * (r + a.pier / 2);
+    roundedBox(ctx, tr(x, spring - 0.12, 0), [a.pier + 0.16, 0.24, a.thickness + 0.14], [0, a.rotY ?? 0, 0], vm, 'default', 0.03, false);
+    roundedBox(ctx, tr(x, 0.18, 0), [a.pier + 0.2, 0.36, a.thickness + 0.18], [0, a.rotY ?? 0, 0], vm, 'default', 0.04, a.collide ?? false);
+  }
+  roundedBox(ctx, tr(0, a.height + 0.16, 0), [halfW * 2 + 0.4, 0.32, a.thickness + 0.36], [0, a.rotY ?? 0, 0], vm, 'default', 0.05, a.collide ?? false);
+  roundedBox(ctx, tr(0, a.height - 0.12, 0), [halfW * 2 + 0.16, 0.24, a.thickness + 0.16], [0, a.rotY ?? 0, 0], vm, 'default', 0.04, false);
 }
 
 export function buildStairs(ctx: BuildCtx, s: StairsPiece): void {
@@ -672,3 +694,73 @@ export function buildStairs(ctx: BuildCtx, s: StairsPiece): void {
 }
 
 export type { Vec3 };
+
+// ---------------------------------------------------------------------------------------------
+// Floating rock spire: an inverted, noise-displaced cone with strata, hanging under a platform.
+
+function hashN(x: number, y: number, z: number, seed: number): number {
+  let h = (x * 374761393 + y * 668265263 + z * 1442695041 + seed * 2654435761) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise3(x: number, y: number, z: number, seed: number): number {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  const c = (dx: number, dy: number, dz: number) => hashN(ix + dx, iy + dy, iz + dz, seed);
+  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w);
+}
+
+export function buildSpire(ctx: BuildCtx, sp: SpirePiece): void {
+  const seg = 28, rings = Math.max(10, Math.round(sp.depth / 1.2));
+  const seed = sp.seed ?? 1;
+  const asp = sp.aspect ?? 1;
+  const yaw = ((sp.rotY ?? 0) * Math.PI) / 180;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const mi = ctx.mats.index(sp.mat ?? 'rock');
+  const P: V[][] = [];
+  for (let j = 0; j <= rings; j++) {
+    const t = j / rings; // 0 top .. 1 tip
+    const row: V[] = [];
+    const prof = Math.pow(1 - t, 0.85) * (1 - 0.12 * Math.sin(t * 9 + seed)) + 0.02;
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      let x = Math.cos(a) * sp.radius * prof, z = Math.sin(a) * sp.radius * asp * prof;
+      const y = -t * sp.depth;
+      // displacement: big lumps + strata ridges
+      const n = vnoise3(x * 0.35, y * 0.25, z * 0.35, seed) * 0.6 + vnoise3(x * 1.1, y * 0.9, z * 1.1, seed + 7) * 0.3;
+      const strata = 0.08 * Math.sin(y * 2.3 + vnoise3(x * 0.2, 0, z * 0.2, seed) * 4);
+      const k = 1 + (n - 0.45) * 0.55 * (j === 0 ? 0.25 : 1) + strata;
+      x *= k; z *= k;
+      row.push([sp.pos[0] + x * cy + z * sy, sp.pos[1] + y - (j === 0 ? 0.05 : 0), sp.pos[2] - x * sy + z * cy]);
+    }
+    P.push(row);
+  }
+  const g = ctx.g;
+  const uvOf = (p: V, n: V): V => (Math.abs(n[1]) > 0.7 ? [p[0] * 0.25, p[2] * 0.25] : Math.abs(n[0]) > Math.abs(n[2]) ? [p[2] * 0.25, p[1] * 0.25] : [p[0] * 0.25, p[1] * 0.25]);
+  // smooth normals via accumulated face normals
+  const N: V[][] = P.map((r) => r.map(() => [0, 0, 0]));
+  const faces: [number, number, number, number][] = [];
+  for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) faces.push([j, i, j + 1, (i + 1) % seg]);
+  for (const [j, i, j1, i1] of faces) {
+    const a = P[j][i], b = P[j1][i], c = P[j1][i1], d = P[j][i1];
+    const fn = faceNormal(a, b, c);
+    for (const [jj, ii] of [[j, i], [j1, i], [j1, i1], [j, i1]]) { N[jj][ii] = add(N[jj][ii], fn); }
+    void d;
+  }
+  for (const r of N) for (let i = 0; i < r.length; i++) r[i] = norm(r[i]);
+  for (const [j, i, j1, i1] of faces) {
+    const a = P[j][i], b = P[j1][i], c = P[j1][i1], d = P[j][i1];
+    const na = N[j][i], nb = N[j1][i], nc = N[j1][i1], nd = N[j][i1];
+    const o = { mat: mi, collide: false };
+    const fn = faceNormal(a, b, c);
+    if (dot(fn, add(na, nc)) >= 0) {
+      g.tri(a, b, c, o, na, nb, nc, uvOf(a, na), uvOf(b, nb), uvOf(c, nc));
+      g.tri(a, c, d, o, na, nc, nd, uvOf(a, na), uvOf(c, nc), uvOf(d, nd));
+    } else {
+      g.tri(a, c, b, o, na, nc, nb, uvOf(a, na), uvOf(c, nc), uvOf(b, nb));
+      g.tri(a, d, c, o, na, nd, nc, uvOf(a, na), uvOf(d, nd), uvOf(c, nc));
+    }
+  }
+}

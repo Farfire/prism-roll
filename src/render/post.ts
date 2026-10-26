@@ -58,7 +58,7 @@ export class AtmosphereEffect extends Effect {
         ['uFogHeight', new THREE.Uniform(0)],
         ['uFalloff', new THREE.Uniform(0.02)],
         ['uExposure', new THREE.Uniform(1)],
-        ['uInscatter', new THREE.Uniform(0.6)],
+        ['uInscatter', new THREE.Uniform(0.35)],
       ]),
     });
   }

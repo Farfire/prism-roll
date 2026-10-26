@@ -10,6 +10,8 @@ export interface MatDef {
   tile: number;
   color?: string;
   roughness?: number;
+  /** Added to the (scaled) roughness map value: polished scans become honed stone. */
+  roughMin?: number;
   metalness?: number;
   normalScale?: number;
   clearcoat?: number;
@@ -26,30 +28,30 @@ export interface MatDef {
 }
 
 export const MATERIALS: Record<string, MatDef> = {
-  travertine: { tex: 'Travertine009', tile: 3.2, color: '#fff3df', roughness: 0.95, normalScale: 1.2, macro: 0.16 },
-  travertineAged: { tex: 'Travertine009', tile: 4.5, color: '#d9c09a', roughness: 1.0, normalScale: 1.5, macro: 0.25 },
+  travertine: { tex: 'Travertine009', tile: 3.2, color: '#fff3df', roughness: 4, roughMin: 0.48, normalScale: 1.2, macro: 0.16 },
+  travertineAged: { tex: 'Travertine009', tile: 4.5, color: '#d9c09a', roughness: 4, roughMin: 0.62, normalScale: 1.5, macro: 0.25 },
   sandstoneBlocks: { tex: 'white_sandstone_blocks_02', tile: 4, color: '#f2dcc0', roughness: 1, macro: 0.2 },
-  brass: { tex: 'Metal048B', tile: 1.6, color: '#e2b46a', metalness: 1, roughness: 0.42, normalScale: 0.6, macro: 0.08, envIntensity: 1.25 },
-  gold: { tex: 'Metal034', tile: 2, color: '#ffe2a8', metalness: 1, roughness: 0.3, macro: 0.05, envIntensity: 1.3 },
-  marble: { tex: 'Onyx015', tile: 6, color: '#ffffff', roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08 },
-  marbleGrey: { tex: 'Marble012', tile: 5, color: '#f4f2f0', roughness: 0.6, clearcoat: 0.25, macro: 0.1 },
-  darkMarble: { tex: 'Marble016', tile: 4, color: '#9a9a9a', roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.08, macro: 0.05 },
-  gravity: { tex: 'Marble016', tile: 4, color: '#5a5f6e', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.06, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 2.5 },
+  brass: { tex: 'Metal048B', tile: 1.6, color: '#e2b46a', metalness: 1, roughness: 1.6, roughMin: 0.14, normalScale: 0.6, macro: 0.08, envIntensity: 1.25 },
+  gold: { tex: 'Metal034', tile: 2, color: '#ffe2a8', metalness: 1, roughness: 1.5, roughMin: 0.1, macro: 0.05, envIntensity: 1.3 },
+  marble: { tex: 'Onyx015', tile: 6, color: '#ffffff', roughness: 3, roughMin: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08 },
+  marbleGrey: { tex: 'Marble012', tile: 5, color: '#f4f2f0', roughness: 3, roughMin: 0.36, clearcoat: 0.25, macro: 0.1 },
+  darkMarble: { tex: 'Marble016', tile: 4, color: '#9a9a9a', roughness: 2, roughMin: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.08, macro: 0.05 },
+  gravity: { tex: 'Marble016', tile: 4, color: '#5a5f6e', roughness: 2, roughMin: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.06, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 2.5 },
   redSandstone: { tex: 'red_sandstone_wall', tile: 4, color: '#ffd2b3', roughness: 1, macro: 0.2 },
   sandstone: { tex: 'sandstone_cracks', tile: 5, color: '#ffd9b8', roughness: 1, macro: 0.25 },
   canyonRock: { tex: 'cliff_side', tile: 9, color: '#ffffff', roughness: 1, normalScale: 1.6, macro: 0.3 },
-  rock: { tex: 'rock_face_03', tile: 7, color: '#ffffff', roughness: 1, normalScale: 1.4, macro: 0.25 },
+  rock: { tex: 'rock_face_03', tile: 7, color: '#e8d2bc', roughness: 1, normalScale: 1.6, macro: 0.3 },
   mossRock: { tex: 'mossy_rock', tile: 6, color: '#ffffff', roughness: 1, macro: 0.25 },
   soil: { tex: 'forest_ground_04', tile: 5, color: '#ffffff', roughness: 1, macro: 0.25 },
   grassGround: { tex: 'grass_path_2', tile: 5, color: '#e6f0c8', roughness: 1, macro: 0.3 },
   basalt: { tex: 'volcanic_rock_tiles', tile: 3, color: '#b8b8c0', roughness: 0.55, macro: 0.15, special: 'water' },
   slate: { tex: 'slate_floor', tile: 3.5, color: '#c8c0c0', roughness: 0.8, macro: 0.15 },
   walnut: { tex: 'walnut_veneer', tile: 3, color: '#8a5a3a', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, macro: 0.12 },
-  ice: { tex: 'Ice002', tile: 4, color: '#d6f2ff', roughness: 0.08, normalScale: 0.6, special: 'ice', transmission: 0.55, clearcoat: 1, clearcoatRoughness: 0.05 },
+  ice: { tex: 'Ice002', tile: 4, color: '#d6f2ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.6, special: 'ice', transmission: 0.55, clearcoat: 1, clearcoatRoughness: 0.05 },
   rubber: { tex: 'rubber_tiles', tile: 1.5, color: '#c85a3c', roughness: 0.75, normalScale: 0.4, special: 'rubber', macro: 0.05 },
   bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },
-  boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 0.38, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
-  danger: { tex: 'Marble016', tile: 3, color: '#3a3330', roughness: 0.5, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 6 },
+  boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 1.4, roughMin: 0.12, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
+  danger: { tex: 'Marble016', tile: 3, color: '#3a3330', roughness: 2, roughMin: 0.3, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 6 },
   glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
 };
 
@@ -99,6 +101,10 @@ ${special === 'rubber' ? `
     float m2 = pr_noise(vPrWorld.xz * 0.21 + vPrWorld.yy * 0.17);
     diffuseColor.rgb *= 1.0 + (m - 0.5) * ${macro.toFixed(3)} * 2.0 + (m2 - 0.5) * ${(macro * 0.5).toFixed(3)};
   }`);
+    if (def.roughMin) {
+      frag = frag.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = clamp(roughnessFactor + ${def.roughMin.toFixed(3)}, 0.0, 1.0);`);
+    }
     if (special === 'boost') {
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   {

@@ -93,7 +93,20 @@ export interface PropPiece {
   tint?: string;
 }
 
-export type Piece = TrackPiece | BlockPiece | ColumnPiece | ArchPiece | StairsPiece | PropPiece;
+/** Floating rock mass hanging below a platform (decoration, not collidable). */
+export interface SpirePiece {
+  kind: 'spire';
+  pos: Vec3; // centre of the top face
+  radius: number; // top radius (x)
+  depth: number;
+  /** Top footprint aspect (z radius / x radius). */
+  aspect?: number;
+  rotY?: number;
+  mat?: string;
+  seed?: number;
+}
+
+export type Piece = TrackPiece | BlockPiece | ColumnPiece | ArchPiece | StairsPiece | PropPiece | SpirePiece;
 
 export type MoverType = 'path' | 'rotate' | 'pendulum' | 'piston' | 'trapdoor' | 'collapse' | 'boulder';
 
