@@ -1,0 +1,327 @@
+{
+  "hdris": {
+    "table_mountain_1_puresky": {
+      "source": "https://polyhaven.com/a/table_mountain_1_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.6370735682270334,
+        0.21872704697404444,
+        0.7391182230120494
+      ],
+      "sunColor": [
+        1,
+        0.7337888358901637,
+        0.5680288771432255
+      ],
+      "sunPeak": 2839.734561255067,
+      "skyScale": 1.8589088293167553,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "qwantani_sunrise_puresky": {
+      "source": "https://polyhaven.com/a/qwantani_sunrise_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.8096948391864843,
+        0.03642398490944411,
+        0.5857196946646834
+      ],
+      "sunColor": [
+        1,
+        0.1097648165569144,
+        0
+      ],
+      "sunPeak": 430.33148775737914,
+      "skyScale": 0.26475394619851433,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "qwantani_late_afternoon_puresky": {
+      "source": "https://polyhaven.com/a/qwantani_late_afternoon_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.7662628000706242,
+        0.32494763238218843,
+        0.5543016844978345
+      ],
+      "sunColor": [
+        1,
+        0.782035405079667,
+        0.5190459867977311
+      ],
+      "sunPeak": 34101.09977210555,
+      "skyScale": 0.7520268647465117,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "kloofendal_48d_partly_cloudy_puresky": {
+      "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.5538487969335257,
+        0.7406935312422956,
+        0.38029541531696726
+      ],
+      "sunColor": [
+        0.9457357411049527,
+        1,
+        0.9583407831217594
+      ],
+      "sunPeak": 45186.72112595041,
+      "skyScale": 0.7254807588533894,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "kloppenheim_07_puresky": {
+      "source": "https://polyhaven.com/a/kloppenheim_07_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.638948679886528,
+        0.614626755540375,
+        0.46257814025867594
+      ],
+      "sunColor": [
+        0.7618726085977943,
+        0.923442976110093,
+        1
+      ],
+      "sunPeak": 8.89633173389991,
+      "skyScale": 0.8740392211359002,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "qwantani_night_puresky": {
+      "source": "https://polyhaven.com/a/qwantani_night_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        -0.5806967974908996,
+        0.4818477679569861,
+        0.6562118239552558
+      ],
+      "sunColor": [
+        1,
+        0.8921975102020856,
+        0.5316251066396422
+      ],
+      "sunPeak": 25.528820508882077,
+      "skyScale": 0.47228976785658,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "qwantani_dusk_2_puresky": {
+      "source": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.7730260169409142,
+        0.19471418123522596,
+        0.6037525691525966
+      ],
+      "sunColor": [
+        1,
+        0.4493833504624871,
+        0.3514902363823227
+      ],
+      "sunPeak": null,
+      "skyScale": null,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    },
+    "wasteland_clouds_puresky": {
+      "source": "https://polyhaven.com/a/wasteland_clouds_puresky",
+      "license": "CC0",
+      "files": [
+        "env.hdr",
+        "sky.jpg"
+      ],
+      "sunDir": [
+        0.8027220982113445,
+        0.13382065619375472,
+        0.5811447883437049
+      ],
+      "sunColor": [
+        1,
+        0.5459231490159326,
+        0.08388003748828492
+      ],
+      "sunPeak": 643.298760648263,
+      "skyScale": 0.2626429619259908,
+      "skyK": 1,
+      "skyLatTop": 90,
+      "skyLatBottom": -12
+    }
+  },
+  "textures": {
+    "Travertine009": {
+      "source": "https://ambientcg.com/view?id=Travertine009",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Travertine013": {
+      "source": "https://ambientcg.com/view?id=Travertine013",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Marble012": {
+      "source": "https://ambientcg.com/view?id=Marble012",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Marble016": {
+      "source": "https://ambientcg.com/view?id=Marble016",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Metal048A": {
+      "source": "https://ambientcg.com/view?id=Metal048A",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Metal048B": {
+      "source": "https://ambientcg.com/view?id=Metal048B",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Metal034": {
+      "source": "https://ambientcg.com/view?id=Metal034",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Onyx015": {
+      "source": "https://ambientcg.com/view?id=Onyx015",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "Ice002": {
+      "source": "https://ambientcg.com/view?id=Ice002",
+      "license": "CC0",
+      "res": "2K"
+    },
+    "white_sandstone_blocks_02": {
+      "source": "https://polyhaven.com/a/white_sandstone_blocks_02",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "red_sandstone_wall": {
+      "source": "https://polyhaven.com/a/red_sandstone_wall",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "sandstone_cracks": {
+      "source": "https://polyhaven.com/a/sandstone_cracks",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "rock_face_03": {
+      "source": "https://polyhaven.com/a/rock_face_03",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "volcanic_rock_tiles": {
+      "source": "https://polyhaven.com/a/volcanic_rock_tiles",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "walnut_veneer": {
+      "source": "https://polyhaven.com/a/walnut_veneer",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "mossy_rock": {
+      "source": "https://polyhaven.com/a/mossy_rock",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "forest_ground_04": {
+      "source": "https://polyhaven.com/a/forest_ground_04",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "grass_path_2": {
+      "source": "https://polyhaven.com/a/grass_path_2",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "slate_floor": {
+      "source": "https://polyhaven.com/a/slate_floor",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "cliff_side": {
+      "source": "https://polyhaven.com/a/cliff_side",
+      "license": "CC0",
+      "res": "2k"
+    },
+    "rubber_tiles": {
+      "source": "https://polyhaven.com/a/rubber_tiles",
+      "license": "CC0",
+      "res": "1k"
+    }
+  },
+  "models": {
+    "boulder_01": {
+      "source": "https://polyhaven.com/a/boulder_01",
+      "license": "CC0",
+      "res": "1k"
+    },
+    "rock_07": {
+      "source": "https://polyhaven.com/a/rock_07",
+      "license": "CC0",
+      "res": "1k"
+    },
+    "rock_09": {
+      "source": "https://polyhaven.com/a/rock_09",
+      "license": "CC0",
+      "res": "1k"
+    },
+    "namaqualand_boulder_02": {
+      "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+      "license": "CC0",
+      "res": "1k"
+    },
+    "namaqualand_cliff_02": {
+      "source": "https://polyhaven.com/a/namaqualand_cliff_02",
+      "license": "CC0",
+      "res": "1k"
+    },
+    "fern_02": {
+      "source": "https://polyhaven.com/a/fern_02",
+      "license": "CC0",
+      "res": "1k"
+    }
+  }
+}

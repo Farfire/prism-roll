@@ -82,8 +82,8 @@ export interface ForceVolume {
   phase?: number;
 }
 
-const MAX_CANDIDATES = 512;
-export const MAX_CONTACTS = 24;
+const MAX_CANDIDATES = 4096;
+export const MAX_CONTACTS = 64;
 
 export class World {
   movers: Mover[] = [];

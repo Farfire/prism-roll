@@ -89,6 +89,9 @@ export class Marble {
   private axis = new V3();
   private force = new V3();
   private relV = new V3();
+  private groundVel = new V3();
+  private moverSpeed = 0;
+  private prevV = new V3();
   private bounceShift = new V3();
   private lastImpactTick = -1000;
   private boostCooldown = new Map<number, number>();
@@ -158,8 +161,10 @@ export class Marble {
       this.jumpBufferUntil = this.tick + Math.round(PHYS.jumpBuffer / TICK_DT);
     }
 
-    // Substeps so the marble never travels more than maxSubstepTravel·r per substep.
-    const speed = this.v.length();
+    // Substeps so the marble never travels more than maxSubstepTravel·r per substep relative to
+    // anything it could touch (including fast movers sweeping toward it).
+    this.moverSpeed = this.nearbyMoverSpeed(tickT0);
+    const speed = this.v.length() + this.moverSpeed;
     let n = Math.ceil((speed * TICK_DT) / (PHYS.maxSubstepTravel * this.r));
     n = clamp(n, 1, PHYS.maxSubsteps);
     const h = TICK_DT / n;
@@ -187,9 +192,42 @@ export class Marble {
     this.tick++;
   }
 
+  /** Does the sphere's centre path over this substep come within r of the contact point? */
+  private sweepHits(c: Contact, h: number): boolean {
+    const rel = this.relV.subVectors(this.v, c.vSurf);
+    const dx = this.p.x - c.point.x, dy = this.p.y - c.point.y, dz = this.p.z - c.point.z;
+    const vv = rel.lengthSq() * h * h;
+    let t = vv > 1e-18 ? -(dx * rel.x + dy * rel.y + dz * rel.z) * h / vv : 0;
+    t = clamp(t, 0, 1);
+    const ex = dx + rel.x * h * t, ey = dy + rel.y * h * t, ez = dz + rel.z * h * t;
+    return ex * ex + ey * ey + ez * ez <= (this.r + 1e-4) * (this.r + 1e-4);
+  }
+
+  /** Max speed of mover surfaces near the marble over the coming tick (for substepping). */
+  private nearbyMoverSpeed(t0: number): number {
+    const world = this.world;
+    if (!world.movers.length) return 0;
+    world.updateMovers(t0 + TICK_DT, t0);
+    let best = 0;
+    for (const m of world.movers) {
+      const reach = m.def.boundRadius + this.r + 2;
+      if (m.pos.distanceToSq(this.p) > reach * reach && m.prevPos.distanceToSq(this.p) > reach * reach) continue;
+      // velocity of the mover's material point at the marble, and at its far extent
+      const v1 = m.pointVelocity(this.p, TICK_DT, this.tmp).length();
+      const lin = this.tmp2.subVectors(m.pos, m.prevPos).length() / TICK_DT;
+      // rotation: angle between prev and current orientation × bound radius
+      const dq = Math.abs(m.quat.x * m.prevQuat.x + m.quat.y * m.prevQuat.y + m.quat.z * m.prevQuat.z + m.quat.w * m.prevQuat.w);
+      const ang = 2 * Math.acos(Math.min(1, dq));
+      const rot = (ang / TICK_DT) * m.def.boundRadius;
+      best = Math.max(best, v1, lin + rot);
+    }
+    return Math.min(best, 400);
+  }
+
   private doJump(): void {
     const n = this.lastNormal;
-    const vn = this.v.dot(n);
+    // relative to the surface we're leaving (platforms keep their velocity)
+    const vn = this.v.dot(n) - this.groundVel.dot(n);
     if (vn < PHYS.jumpImpulse) this.v.addScaled(n, PHYS.jumpImpulse - vn);
     this.lastJumpTick = this.tick;
     this.jumpBufferUntil = -1;
@@ -207,7 +245,7 @@ export class Marble {
     const up = this.up.set(-this.g.x, -this.g.y, -this.g.z);
 
     // 1. Contacts at the current position (speculative: include surfaces we could reach this substep).
-    const travel = this.v.length() * h;
+    const travel = (this.v.length() + this.moverSpeed) * h;
     const range = PHYS.contactMargin + travel * 1.5 + 0.002;
     const nc = world.collide(this.p, r, range, h);
     const cs = world.contacts;
@@ -250,20 +288,22 @@ export class Marble {
     let touching = 0;
     let bestUp = -2;
     let bestIdx = -1;
+    let gravIdx = -1;
+    let gravBest = -2;
     const avgN = this.tmp3.set(0, 0, 0);
+    this.groundVel.set(0, 0, 0);
     for (let i = 0; i < nc; i++) {
       const c = cs[i];
       if (c.gap > PHYS.contactMargin) continue;
       touching++;
       avgN.add(c.n);
+      this.groundVel.add(c.vSurf);
       const d = c.n.dot(up);
       if (d > bestUp) { bestUp = d; bestIdx = i; }
       const kind = SURFACE_IDS[c.surf];
       if (kind === 'gravity') {
-        const ng = this.tmp.copy(c.n).scale(-1);
-        if (ng.dot(this.g) < 0.99985) this.emit('gravity', 0, c);
-        this.g.copy(ng);
-        up.copy(c.n);
+        // hysteresis: follow the gravity surface best aligned with the current up only
+        if (d > gravBest) { gravBest = d; gravIdx = i; }
       } else if (kind === 'danger') {
         this.touchedDanger = true;
       }
@@ -272,7 +312,15 @@ export class Marble {
         if (mv.def.trigger === 'touch' && mv.triggerTime === Infinity) mv.triggerTime = t;
       }
     }
+    if (gravIdx >= 0) {
+      const c = cs[gravIdx];
+      const ng = this.tmp.copy(c.n).scale(-1);
+      if (ng.dot(this.g) < 0.9994) this.emit('gravity', 0, c);
+      this.g.copy(ng);
+      up.copy(c.n);
+    }
     if (touching > 0) {
+      this.groundVel.scale(1 / touching);
       this.grounded = true;
       this.lastNormal.copy(avgN.normalize());
       const gc = cs[bestIdx];
@@ -329,6 +377,11 @@ export class Marble {
       const vn = this.relV.subVectors(this.v, c.vSurf).dot(c.n);
       const gap = Math.max(c.gap, 0);
       c.target = -gap / h;
+      if (gap > 1e-6 && !c.isFace && !this.sweepHits(c, h)) {
+        // the straight path clears this edge/vertex: no constraint (avoids ghost hits)
+        c.target = -1e9;
+        continue;
+      }
       if (vn < 0 && vn * h <= -gap + 1e-9) {
         // Will reach the surface during this substep: resolve as impact.
         const mat = SURFACES[SURFACE_IDS[c.surf]];
@@ -352,9 +405,13 @@ export class Marble {
         if (out > 0 && gap > 0) this.bounceShift.addScaled(c.n, -gap * (1 + out / approach));
       }
     }
-    for (let it = 0; it < 6; it++) {
+    // Gauss-Seidel converges slowly for nearly opposing normals (acute grooves): iterate more
+    // when there are several contacts (cheap: contact counts are tiny).
+    const iters = nc >= 2 ? 48 : 4;
+    for (let it = 0; it < iters; it++) {
       for (let i = 0; i < nc; i++) {
         const c = cs[i];
+        if (c.target < -1e8) continue;
         const vn = this.relV.subVectors(this.v, c.vSurf).dot(c.n);
         let lambda = this.m * (c.target - vn);
         const acc = Math.max(c.impulse + lambda, 0);
@@ -428,6 +485,18 @@ export class Marble {
       if (impactIdx === i && impactSpeed > 1.5 && Math.abs(c.n.dot(up)) < 0.6) continue;
       this.applyFriction(c);
     }
+
+    // Multi-contact equilibrium (grooves, corners): if the net change over this substep is ~0
+    // and the marble is nearly still, settle it exactly (no residual solver velocity).
+    if (inputMag === 0 && touching >= 2 && avgN.dot(up) > 0.3) {
+      const rel = this.relV.subVectors(this.v, this.groundVel);
+      const dv = this.tmp2.subVectors(this.v, this.prevV).length();
+      if (rel.length() < 0.05 && this.w.length() * r < 0.05 && dv < 1.0 * h + 1e-9) {
+        this.v.copy(this.groundVel);
+        this.w.set(0, 0, 0);
+      }
+    }
+    this.prevV.copy(this.v);
 
     // Safety clamp (never reached in normal play).
     const sp = this.v.length();

@@ -1,0 +1,210 @@
+// Level data format. Levels are TypeScript objects (src/levels/*.ts) validated at load time.
+
+import type { SurfaceKind } from '../physics/constants';
+
+export type Vec3 = [number, number, number];
+
+export interface TrackPoint {
+  p: Vec3;
+  /** Width override at this control point. */
+  w?: number;
+  /** Bank angle in degrees (positive tilts the right edge down). */
+  bank?: number;
+}
+
+export type Profile = 'flat' | 'halfpipe' | 'quarterL' | 'quarterR';
+
+export interface TrackPiece {
+  kind: 'track';
+  points: TrackPoint[];
+  width?: number;
+  profile?: Profile;
+  thickness?: number;
+  mat?: string;
+  surface?: SurfaceKind;
+  /** Raised coping at the edges: material name or false. */
+  lip?: string | false;
+  lipHeight?: number;
+  lipWidth?: number;
+  /** Which edges get lips (default both). */
+  lipSides?: 'both' | 'left' | 'right';
+  /** Architectural underside: piers/arches every `spacing` units down to depth. */
+  underside?: { kind: 'piers' | 'arches' | 'keel'; spacing?: number; depth?: number; mat?: string };
+  /** Sampling step along the curve. */
+  step?: number;
+  /** Boost direction is the track tangent when surface === 'boost'. */
+}
+
+export interface BlockPiece {
+  kind: 'block';
+  pos: Vec3; // centre
+  size: Vec3;
+  /** Euler rotation in degrees (applied Y, then X, then Z). */
+  rot?: Vec3;
+  mat?: string;
+  surface?: SurfaceKind;
+  bevel?: number;
+  /** Boost direction (world) for boost pads. */
+  boost?: Vec3;
+  /** Top-surface material override (e.g. a brass inlay on a stone block). */
+  topMat?: string;
+}
+
+export interface ColumnPiece {
+  kind: 'column';
+  pos: Vec3; // base centre
+  height: number;
+  radius: number;
+  mat?: string;
+  capital?: boolean;
+  collide?: boolean;
+}
+
+export interface ArchPiece {
+  kind: 'arch';
+  pos: Vec3; // centre of the base line
+  rotY?: number;
+  span: number; // opening width
+  height: number; // total wall height
+  thickness: number; // depth
+  pier: number; // pier width each side
+  mat?: string;
+  collide?: boolean;
+}
+
+export interface StairsPiece {
+  kind: 'stairs';
+  from: Vec3; // centre of the first step's front bottom edge
+  yaw: number; // degrees, direction of ascent (0 = -Z)
+  steps: number;
+  rise: number;
+  run: number;
+  width: number;
+  mat?: string;
+}
+
+/** Large decorative rock/prop instances (render only unless collide). */
+export interface PropPiece {
+  kind: 'prop';
+  model: string;
+  pos: Vec3;
+  scale?: number | Vec3;
+  rotY?: number;
+  tint?: string;
+}
+
+export type Piece = TrackPiece | BlockPiece | ColumnPiece | ArchPiece | StairsPiece | PropPiece;
+
+export type MoverType = 'path' | 'rotate' | 'pendulum' | 'piston' | 'trapdoor' | 'collapse' | 'boulder';
+
+export interface MoverSpec {
+  type: MoverType;
+  /** Local geometry (blocks relative to the mover pivot). Boulders use radius. */
+  blocks?: Omit<BlockPiece, 'kind'>[];
+  radius?: number;
+  /** Pivot / origin in world space. */
+  pos: Vec3;
+  /** path: keyframe offsets relative to pos; boulder: chute path (absolute). */
+  path?: Vec3[];
+  /** Seconds for a full cycle (path: there and back). */
+  period?: number;
+  /** rotate: degrees per second; pendulum: amplitude degrees. */
+  speed?: number;
+  amplitude?: number;
+  axis?: Vec3;
+  phase?: number; // seconds
+  /** piston: travel along axis. */
+  travel?: number;
+  /** trapdoor: 'timer' | 'touch' */
+  trigger?: 'timer' | 'touch';
+  mat?: string;
+  surface?: SurfaceKind;
+}
+
+export type PowerUpType = 'superJump' | 'superSpeed' | 'featherFall' | 'timeFreeze';
+
+export interface Checkpoint {
+  pos: Vec3;
+  yaw: number; // camera facing (degrees, 0 = -Z)
+  /** Gravity direction at this checkpoint (default down). */
+  gravity?: Vec3;
+}
+
+export interface FanSpec {
+  pos: Vec3; // centre of volume
+  size: Vec3; // full extents
+  rotY?: number;
+  /** Acceleration vector in world space. */
+  accel: Vec3;
+  period?: number;
+  duty?: number;
+}
+
+export interface Sign {
+  pos: Vec3;
+  yaw: number;
+  title: string;
+  text: string;
+}
+
+export interface AutoWaypoint {
+  p: Vec3;
+  jump?: boolean;
+  use?: boolean;
+  /** Seconds to wait at this point (timing for movers). */
+  wait?: number;
+  /** Max speed fraction toward this point (0..1). */
+  speed?: number;
+  /** Arrival radius. */
+  r?: number;
+}
+
+export interface ThemeDef {
+  hdri: string;
+  /** Rotation of the HDRI around Y in degrees (aligns the sun with the course). */
+  hdriRotation?: number;
+  exposure?: number;
+  sunIntensity?: number;
+  /** Override sun colour (linear hex); defaults to the HDRI's sun colour. */
+  sunColor?: string;
+  envIntensity?: number;
+  /** Height fog / aerial perspective. */
+  fogColor: string;
+  fogDensity: number;
+  fogHeight: number; // height below which fog thickens
+  fogFalloff: number;
+  /** Cloud sea under the course. */
+  clouds: { height: number; thickness: number; coverage: number; color?: string; density?: number };
+  /** Colour grade. */
+  grade: { lift?: Vec3; gamma?: Vec3; gain?: Vec3; saturation?: number; contrast?: number; temperature?: number };
+  accent: string; // HUD accent colour
+  music: string; // mood id
+  ambient: 'motes' | 'petals' | 'sand' | 'rain' | 'fireflies' | 'snow' | 'embers' | 'leaves';
+  bloom?: number;
+  godrays?: number;
+}
+
+export interface LevelDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  index: number;
+  theme: ThemeDef;
+  start: { pos: Vec3; yaw: number };
+  finish: { pos: Vec3 };
+  gems: Vec3[];
+  powerups?: { type: PowerUpType; pos: Vec3 }[];
+  checkpoints?: Checkpoint[];
+  pieces: Piece[];
+  movers?: MoverSpec[];
+  fans?: FanSpec[];
+  bumpers?: { pos: Vec3; radius: number; height: number }[];
+  signs?: Sign[];
+  killY: number;
+  bounds?: { min: Vec3; max: Vec3 };
+  /** Par times in seconds (diamond, gold, silver). Bronze = finish. */
+  par: { diamond: number; gold: number; silver: number };
+  autopilot: AutoWaypoint[];
+  /** Camera poses for screenshots / intro flyover: [position, lookAt]. */
+  shots?: { name: string; pos: Vec3; look: Vec3 }[];
+}
