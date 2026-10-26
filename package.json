@@ -1,0 +1,76 @@
+{
+  "name": "prism-roll",
+  "productName": "PRISM ROLL",
+  "version": "0.1.0",
+  "description": "PRISM ROLL - a cinematic 3D marble time-trial platformer",
+  "author": "Fabian",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:ci": "PRISM_CI=1 vitest run",
+    "build:web": "vite build",
+    "build:electron": "node tools/build-electron.mjs",
+    "build:mac": "npm run build:web && npm run build:electron && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --arm64",
+    "start": "npm run build:web && npm run build:electron && electron .",
+    "test:e2e": "node tools/e2e.mjs",
+    "shots": "node tools/screenshots.mjs",
+    "perf": "node tools/perf.mjs",
+    "record": "vitest run tests/sim/record.test.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/three": "^0.186.0",
+    "electron": "^45.0.0",
+    "electron-builder": "26.18",
+    "esbuild": "^0.28.2",
+    "playwright": "1.64",
+    "typescript": "7.0",
+    "vite": "8.3",
+    "vitest": "5.0",
+    "n8ao": "2.0",
+    "postprocessing": "6.39",
+    "three": "^0.186.1",
+    "three-mesh-bvh": "^0.9.16"
+  },
+  "build": {
+    "appId": "com.farfire.prismroll",
+    "productName": "PRISM ROLL",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "mac": {
+      "identity": null,
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.games",
+      "icon": "build/icon.icns"
+    },
+    "dmg": {
+      "title": "PRISM ROLL"
+    }
+  }
+}
