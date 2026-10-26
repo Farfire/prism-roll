@@ -101,13 +101,13 @@ interface ProfilePt {
   top?: boolean;
 }
 
-function flatProfile(w: number, th: number, lip: string | false, lh: number, lw: number, mat: string, surf: SurfaceKind, sides: 'both' | 'left' | 'right'): ProfilePt[] {
+function flatProfile(w: number, th: number, lip: string | false, lh: number, lw: number, mat: string, surf: SurfaceKind, sides: 'both' | 'left' | 'right', segs: number): ProfilePt[] {
   const b = Math.min(0.06, lh * 0.4, lw * 0.3);
   const hw = w / 2;
   const P: ProfilePt[] = [];
   const left = lip && sides !== 'right';
   const right = lip && sides !== 'left';
-  const floorSegs = Math.max(1, Math.round(w / 1.5));
+  const floorSegs = segs;
   const fb = 0.05; // floor edge bevel when there's no lip
   // CW: bottom-left, up left side, across the top, down the right side
   if (left) {
@@ -229,9 +229,11 @@ export function buildTrack(ctx: BuildCtx, t: TrackPiece): { samples: SplineSampl
   }
 
   // Build profile per sample (width may vary) — same point count everywhere.
+  // same vertex count at every section (width may vary along the track)
+  const floorSegs = Math.max(1, Math.round(Math.max(...frames.map((f) => f.w)) / 1.5));
   const profileAt = (w: number): ProfilePt[] =>
     profileKind === 'flat'
-      ? flatProfile(w, th, lip, lh, lw, mat, surf, t.lipSides ?? 'both')
+      ? flatProfile(w, th, lip, lh, lw, mat, surf, t.lipSides ?? 'both', floorSegs)
       : pipeProfile(w, th, lip, lh, lw, mat, surf, profileKind);
 
   const profiles = frames.map((f) => profileAt(f.w));

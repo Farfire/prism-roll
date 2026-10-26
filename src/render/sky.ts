@@ -280,6 +280,39 @@ export class Sky {
     renderer.setRenderTarget(prev);
   }
 
+  /**
+   * Render the sky (HDRI + cloud sea, without the sun disk) into a cube map seen from `pos`, for
+   * image-based lighting that matches what the player sees (bright cloud sea below, not the HDRI's
+   * ground).
+   */
+  captureCube(renderer: THREE.WebGLRenderer, pos: THREE.Vector3, size = 256): THREE.WebGLCubeRenderTarget {
+    const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
+    const cc = new THREE.CubeCamera(1, 10, rt);
+    cc.position.copy(pos);
+    cc.updateMatrixWorld(true);
+    const scene = new THREE.Scene();
+    const mesh = new THREE.Mesh(this.mesh.geometry, this.skyMat);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const disk = this.skyMat.uniforms.uSunDisk.value;
+    this.skyMat.uniforms.uSunDisk.value = 0;
+    const prevScale = this.cloudScale;
+    this.cloudScale = 1;
+    const prevRT = renderer.getRenderTarget();
+    const cams = cc.children as THREE.PerspectiveCamera[];
+    for (let i = 0; i < 6; i++) {
+      const cam = cams[i];
+      cam.updateMatrixWorld(true);
+      this.update(renderer, cam, 0, size, size);
+      renderer.setRenderTarget(rt, i);
+      renderer.render(scene, cam);
+    }
+    renderer.setRenderTarget(prevRT);
+    this.cloudScale = prevScale;
+    this.skyMat.uniforms.uSunDisk.value = disk;
+    return rt;
+  }
+
   dispose(): void {
     this.rt.dispose();
     this.cloudMat.dispose();

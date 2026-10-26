@@ -161,8 +161,10 @@ export interface AutoWaypoint {
 
 export interface ThemeDef {
   hdri: string;
-  /** Rotation of the HDRI around Y in degrees (aligns the sun with the course). */
-  hdriRotation?: number;
+  /** Desired sun azimuth in degrees (0 = toward -Z, 90 = toward +X); the HDRI is rotated to match. */
+  sunAzimuth: number;
+  /** Optional override of the key light elevation (degrees); defaults to the HDRI sun's. */
+  sunElevation?: number;
   exposure?: number;
   sunIntensity?: number;
   /** Override sun colour (linear hex); defaults to the HDRI's sun colour. */
@@ -182,6 +184,11 @@ export interface ThemeDef {
   ambient: 'motes' | 'petals' | 'sand' | 'rain' | 'fireflies' | 'snow' | 'embers' | 'leaves';
   bloom?: number;
   godrays?: number;
+  scenery?: SceneryDef;
+}
+
+export interface SceneryDef {
+  mountains?: { distance: number; depth: number; base: number; height: number; mat: string; tint: string; rotation?: number };
 }
 
 export interface LevelDef {

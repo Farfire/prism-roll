@@ -1,0 +1,306 @@
+// Turns a CompiledLevel into three.js meshes: merged course geometry per material (with baked AO),
+// kinematic movers, rolling boulders, distant mountains and scattered rock props.
+
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import type { CompiledLevel } from '../level/compile';
+import type { GeomBuilder } from '../level/geom';
+import { MaterialLibrary, MATERIALS } from './materials';
+import { bakeVertexAO } from './bake';
+import type { AssetCache } from './assets';
+import type { Quality } from './quality';
+import type { SceneryDef } from '../level/types';
+
+export interface MoverView {
+  group: THREE.Group;
+  index: number;
+}
+
+function geomToBuffers(g: GeomBuilder, filter: (mat: number) => boolean): Map<number, THREE.BufferGeometry> {
+  const byMat = new Map<number, number[]>();
+  for (let t = 0; t < g.triCount; t++) {
+    const m = g.mat[t];
+    if (!filter(m)) continue;
+    let l = byMat.get(m);
+    if (!l) { l = []; byMat.set(m, l); }
+    l.push(t);
+  }
+  const out = new Map<number, THREE.BufferGeometry>();
+  for (const [m, tris] of byMat) {
+    const n = tris.length;
+    const pos = new Float32Array(n * 9), nrm = new Float32Array(n * 9), uv = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      const t = tris[i];
+      for (let k = 0; k < 9; k++) { pos[i * 9 + k] = g.pos[t * 9 + k]; nrm[i * 9 + k] = g.nrm[t * 9 + k]; }
+      for (let k = 0; k < 6; k++) uv[i * 6 + k] = g.uv[t * 6 + k];
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    bg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    bg.computeBoundingSphere();
+    bg.computeBoundingBox();
+    out.set(m, bg);
+  }
+  return out;
+}
+
+export class LevelView {
+  readonly group = new THREE.Group();
+  readonly movers: MoverView[] = [];
+  readonly boulders: { mesh: THREE.Mesh; index: number }[] = [];
+  /** Combined static geometry (for the camera / AO). */
+  occluder: THREE.BufferGeometry | null = null;
+  occluderBVH: MeshBVH | null = null;
+  private disposables: { dispose(): void }[] = [];
+
+  constructor(public level: CompiledLevel, private mats: MaterialLibrary, private assets: AssetCache) {
+    this.group.name = 'level';
+  }
+
+  async build(q: Quality, onProgress?: (f: number, label: string) => void): Promise<void> {
+    const L = this.level;
+    const names = L.mats.names;
+    const hidden = names.indexOf('__collision');
+    // Static course
+    const buffers = geomToBuffers(L.geom, (m) => m !== hidden);
+    // occluder geometry: all static course triangles
+    let total = 0;
+    for (const bg of buffers.values()) total += bg.getAttribute('position').array.length;
+    const allPos = new Float32Array(total);
+    let off = 0;
+    for (const bg of buffers.values()) { const a = bg.getAttribute('position').array as Float32Array; allPos.set(a, off); off += a.length; }
+    const occ = new THREE.BufferGeometry();
+    occ.setAttribute('position', new THREE.BufferAttribute(allPos, 3));
+    this.occluder = occ;
+    this.occluderBVH = new MeshBVH(occ);
+    occ.boundsTree = this.occluderBVH;
+    this.disposables.push(occ);
+    onProgress?.(0.2, 'Shaping stone');
+    const bounce = new THREE.Color(L.def.theme.fogColor).lerp(new THREE.Color('#c8925a'), 0.5);
+    let done = 0;
+    for (const [mi, bg] of buffers) {
+      const name = names[mi];
+      const p = bg.getAttribute('position').array as Float32Array;
+      const n = bg.getAttribute('normal').array as Float32Array;
+      const col = q.bakeAO ? bakeVertexAO(p, n, occ, { rays: q.aoRays, dist: 3.5, bounce }) : new Float32Array(p.length).fill(1);
+      bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const mat = await this.mats.get(name);
+      const mesh = new THREE.Mesh(bg, mat);
+      mesh.name = `course:${name}`;
+      mesh.castShadow = !MATERIALS[name]?.noShadow;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      this.group.add(mesh);
+      this.disposables.push(bg);
+      done++;
+      onProgress?.(0.2 + 0.5 * (done / buffers.size), 'Baking light');
+    }
+    // Movers
+    for (let i = 0; i < L.movers.length; i++) {
+      const cm = L.movers[i];
+      const grp = new THREE.Group();
+      grp.name = `mover:${i}`;
+      if (cm.geom) {
+        const bufs = geomToBuffers(cm.geom, (m) => m !== hidden);
+        for (const [mi, bg] of bufs) {
+          const p = bg.getAttribute('position').array as Float32Array;
+          bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.length).fill(1), 3));
+          const mesh = new THREE.Mesh(bg, await this.mats.get(names[mi]));
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          grp.add(mesh);
+          this.disposables.push(bg);
+        }
+        this.movers.push({ group: grp, index: i });
+      } else {
+        // boulder
+        const R = cm.spec.radius ?? 1;
+        const geo = new THREE.IcosahedronGeometry(R, 4);
+        const pa = geo.getAttribute('position');
+        const v = new THREE.Vector3();
+        for (let k = 0; k < pa.count; k++) {
+          v.fromBufferAttribute(pa, k);
+          const nn = v.clone().normalize();
+          const bump = Math.sin(nn.x * 5.1) * Math.sin(nn.y * 4.3 + 1) * Math.sin(nn.z * 6.2 + 2) * 0.06 + Math.sin(nn.x * 13 + nn.z * 11) * 0.015;
+          v.copy(nn).multiplyScalar(R * (0.97 + bump));
+          pa.setXYZ(k, v.x, v.y, v.z);
+        }
+        geo.computeVertexNormals();
+        geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pa.count * 3).fill(1), 3));
+        const mesh = new THREE.Mesh(geo, await this.mats.get(cm.spec.mat ?? 'rock'));
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        grp.add(mesh);
+        this.disposables.push(geo);
+        this.boulders.push({ mesh, index: i });
+        this.movers.push({ group: grp, index: i });
+      }
+      this.group.add(grp);
+    }
+    onProgress?.(0.75, 'Raising mountains');
+    await this.buildScenery(q);
+    onProgress?.(0.9, 'Placing rocks');
+    await this.buildProps();
+  }
+
+  /** Interpolate mover transforms between the previous and current physics tick. */
+  syncMovers(alpha: number): void {
+    const w = this.level.world;
+    for (const mv of this.movers) {
+      const m = w.movers[mv.index];
+      const g = mv.group;
+      g.position.set(
+        m.prevPos.x + (m.pos.x - m.prevPos.x) * alpha,
+        m.prevPos.y + (m.pos.y - m.prevPos.y) * alpha,
+        m.prevPos.z + (m.pos.z - m.prevPos.z) * alpha,
+      );
+      _qa.set(m.prevQuat.x, m.prevQuat.y, m.prevQuat.z, m.prevQuat.w);
+      _qb.set(m.quat.x, m.quat.y, m.quat.z, m.quat.w);
+      g.quaternion.slerpQuaternions(_qa, _qb, alpha);
+    }
+  }
+
+  private async buildScenery(q: Quality): Promise<void> {
+    const th = this.level.def.theme;
+    const sc = th.scenery ?? defaultScenery(th.clouds.height);
+    if (!sc.mountains) return;
+    // Ring of ridged mountains standing out of the cloud sea (domain-warped ridged fBm).
+    const segs = q.level >= 2 ? 960 : 520, rings = q.level >= 2 ? 96 : 56;
+    const pos: number[] = [], uv: number[] = [], col: number[] = [];
+    const idx: number[] = [];
+    const R0 = sc.mountains.distance, R1 = sc.mountains.distance + sc.mountains.depth;
+    const base = sc.mountains.base;
+    const hmax = sc.mountains.height;
+    const hgt = (x: number, z: number, e: number) => {
+      const wx = x + fbm2(x * 0.0011, z * 0.0011) * 420, wz = z + fbm2(x * 0.0011 + 7.3, z * 0.0011 - 2.1) * 420;
+      let a = 0, amp = 1, f = 1 / 900, tot = 0;
+      for (let o = 0; o < 7; o++) {
+        const n = 1 - Math.abs(noise2(wx * f, wz * f) * 2 - 1);
+        a += n * n * amp * (o === 0 ? 1 : Math.min(1, a / tot * 1.4));
+        tot += amp;
+        amp *= 0.5; f *= 2.07;
+      }
+      return a / tot * e;
+    };
+    for (let j = 0; j <= rings; j++) {
+      const t = j / rings;
+      const r = R0 + (R1 - R0) * t;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        // envelope: rises from the front edge, peaks mid-band, with gaps around the ring
+        const e = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 0.8);
+        const gap = 0.35 + 0.65 * smoothstep(-0.2, 0.6, Math.sin(a * 2 + 1.3) * 0.6 + Math.sin(a * 5 + 0.4) * 0.4);
+        const h = base + hmax * hgt(x, z, e * gap);
+        pos.push(x, h, z);
+        uv.push(x * 0.01, z * 0.01);
+        col.push(1, 1, 1);
+      }
+    }
+    for (let j = 0; j < rings; j++) for (let i = 0; i < segs; i++) {
+      const a = j * (segs + 1) + i, b = a + 1, c = a + segs + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    {
+      const P = geo.getAttribute('position'), N = geo.getAttribute('normal'), C = geo.getAttribute('color');
+      const snowLine = base + hmax * 0.42;
+      for (let k = 0; k < P.count; k++) {
+        const y = P.getY(k), ny = N.getY(k);
+        const snow = smoothstep(snowLine, snowLine + hmax * 0.15, y + (ny - 0.6) * hmax * 0.2) * smoothstep(0.45, 0.75, ny);
+        const v = 1 + snow * 2.2;
+        C.setXYZ(k, v * 0.98, v * 0.99, v * 1.03);
+      }
+    }
+    const mat = (await this.mats.get(sc.mountains.mat)).clone();
+    for (const k of ['map', 'normalMap', 'roughnessMap'] as const) {
+      const src = mat[k];
+      if (!src) continue;
+      const t = src.clone();
+      t.repeat.set(0.35, 0.35);
+      t.needsUpdate = true;
+      mat[k] = t;
+    }
+    mat.color.set(sc.mountains.tint);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'mountains';
+    mesh.rotation.y = sc.mountains.rotation ?? 0;
+    mesh.receiveShadow = false;
+    mesh.castShadow = false;
+    this.group.add(mesh);
+    this.disposables.push(geo, mat);
+  }
+
+  private async buildProps(): Promise<void> {
+    const props = this.level.def.pieces.filter((p) => p.kind === 'prop');
+    if (!props.length) return;
+    const byModel = new Map<string, typeof props>();
+    for (const p of props) {
+      if (p.kind !== 'prop') continue;
+      const l = byModel.get(p.model) ?? [];
+      l.push(p);
+      byModel.set(p.model, l);
+    }
+    for (const [model, list] of byModel) {
+      let gltf;
+      try { gltf = await this.assets.model(model); } catch { continue; }
+      const meshes: THREE.Mesh[] = [];
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+      for (const src of meshes) {
+        const inst = new THREE.InstancedMesh(src.geometry, src.material, list.length);
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+        list.forEach((p, i) => {
+          if (p.kind !== 'prop') return;
+          const sc = typeof p.scale === 'number' ? [p.scale, p.scale, p.scale] : p.scale ?? [1, 1, 1];
+          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ((p.rotY ?? 0) * Math.PI) / 180);
+          s.set(sc[0], sc[1], sc[2]);
+          m.compose(new THREE.Vector3(...p.pos), q, s).multiply(src.matrixWorld);
+          inst.setMatrixAt(i, m);
+        });
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        inst.computeBoundingSphere();
+        this.group.add(inst);
+      }
+    }
+  }
+
+  dispose(): void {
+    for (const d of this.disposables) d.dispose();
+    this.disposables.length = 0;
+    this.group.clear();
+  }
+}
+
+export function defaultScenery(cloudTop: number): SceneryDef {
+  return { mountains: { distance: 1400, depth: 1600, base: cloudTop - 120, height: 900, mat: 'rock', tint: '#8f8f9a' } };
+}
+
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+
+function hash2(x: number, y: number): number {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function noise2(x: number, y: number): number {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm2(x: number, y: number): number {
+  return noise2(x, y) * 0.55 + noise2(x * 2.1 + 3.3, y * 2.1 - 1.7) * 0.3 + noise2(x * 4.3 - 5.1, y * 4.3 + 2.9) * 0.15 - 0.5;
+}
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}

@@ -22,21 +22,23 @@
     "perf": "node tools/perf.mjs",
     "record": "vitest run tests/sim/record.test.ts"
   },
-  "dependencies": {},
   "devDependencies": {
+    "@fontsource/cinzel": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@types/node": "^22.20.5",
     "@types/three": "^0.186.0",
     "electron": "^45.0.0",
     "electron-builder": "26.18",
     "esbuild": "^0.28.2",
-    "playwright": "1.64",
-    "typescript": "7.0",
-    "vite": "8.3",
-    "vitest": "5.0",
     "n8ao": "2.0",
+    "playwright": "1.64",
     "postprocessing": "6.39",
     "three": "^0.186.1",
-    "three-mesh-bvh": "^0.9.16"
+    "three-mesh-bvh": "^0.9.16",
+    "typescript": "7.0",
+    "vite": "8.3",
+    "vitest": "5.0"
   },
   "build": {
     "appId": "com.farfire.prismroll",

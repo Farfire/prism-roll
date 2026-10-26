@@ -1,0 +1,204 @@
+// Course material library: photoscanned CC0 PBR sets + shader patches (macro variation to kill
+// tiling, baked vertex AO, animated emissive patterns for boost / gravity / danger surfaces).
+
+import * as THREE from 'three';
+import type { AssetCache } from './assets';
+
+export interface MatDef {
+  tex?: string;
+  /** World units per texture repeat. */
+  tile: number;
+  color?: string;
+  roughness?: number;
+  metalness?: number;
+  normalScale?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  envIntensity?: number;
+  /** Strength of large-scale albedo variation. */
+  macro?: number;
+  special?: 'boost' | 'gravity' | 'danger' | 'ice' | 'rubber' | 'glow' | 'water';
+  emissive?: string;
+  emissiveIntensity?: number;
+  transmission?: number;
+  /** Render-only, no shadows cast (e.g. distant scenery). */
+  noShadow?: boolean;
+}
+
+export const MATERIALS: Record<string, MatDef> = {
+  travertine: { tex: 'Travertine009', tile: 3.2, color: '#fff3df', roughness: 0.95, normalScale: 1.2, macro: 0.16 },
+  travertineAged: { tex: 'Travertine009', tile: 4.5, color: '#d9c09a', roughness: 1.0, normalScale: 1.5, macro: 0.25 },
+  sandstoneBlocks: { tex: 'white_sandstone_blocks_02', tile: 4, color: '#f2dcc0', roughness: 1, macro: 0.2 },
+  brass: { tex: 'Metal048B', tile: 1.6, color: '#e2b46a', metalness: 1, roughness: 0.42, normalScale: 0.6, macro: 0.08, envIntensity: 1.25 },
+  gold: { tex: 'Metal034', tile: 2, color: '#ffe2a8', metalness: 1, roughness: 0.3, macro: 0.05, envIntensity: 1.3 },
+  marble: { tex: 'Onyx015', tile: 6, color: '#ffffff', roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08 },
+  marbleGrey: { tex: 'Marble012', tile: 5, color: '#f4f2f0', roughness: 0.6, clearcoat: 0.25, macro: 0.1 },
+  darkMarble: { tex: 'Marble016', tile: 4, color: '#9a9a9a', roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.08, macro: 0.05 },
+  gravity: { tex: 'Marble016', tile: 4, color: '#5a5f6e', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.06, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 2.5 },
+  redSandstone: { tex: 'red_sandstone_wall', tile: 4, color: '#ffd2b3', roughness: 1, macro: 0.2 },
+  sandstone: { tex: 'sandstone_cracks', tile: 5, color: '#ffd9b8', roughness: 1, macro: 0.25 },
+  canyonRock: { tex: 'cliff_side', tile: 9, color: '#ffffff', roughness: 1, normalScale: 1.6, macro: 0.3 },
+  rock: { tex: 'rock_face_03', tile: 7, color: '#ffffff', roughness: 1, normalScale: 1.4, macro: 0.25 },
+  mossRock: { tex: 'mossy_rock', tile: 6, color: '#ffffff', roughness: 1, macro: 0.25 },
+  soil: { tex: 'forest_ground_04', tile: 5, color: '#ffffff', roughness: 1, macro: 0.25 },
+  grassGround: { tex: 'grass_path_2', tile: 5, color: '#e6f0c8', roughness: 1, macro: 0.3 },
+  basalt: { tex: 'volcanic_rock_tiles', tile: 3, color: '#b8b8c0', roughness: 0.55, macro: 0.15, special: 'water' },
+  slate: { tex: 'slate_floor', tile: 3.5, color: '#c8c0c0', roughness: 0.8, macro: 0.15 },
+  walnut: { tex: 'walnut_veneer', tile: 3, color: '#8a5a3a', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, macro: 0.12 },
+  ice: { tex: 'Ice002', tile: 4, color: '#d6f2ff', roughness: 0.08, normalScale: 0.6, special: 'ice', transmission: 0.55, clearcoat: 1, clearcoatRoughness: 0.05 },
+  rubber: { tex: 'rubber_tiles', tile: 1.5, color: '#c85a3c', roughness: 0.75, normalScale: 0.4, special: 'rubber', macro: 0.05 },
+  bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },
+  boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 0.38, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
+  danger: { tex: 'Marble016', tile: 3, color: '#3a3330', roughness: 0.5, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 6 },
+  glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
+};
+
+/** Shared animated uniforms for special materials. */
+export const shared = {
+  uTime: { value: 0 },
+  uBoostFlash: { value: 0 },
+  uImpact: { value: new THREE.Vector4(0, -1000, 0, -10) }, // xyz, time of last bouncy impact
+};
+
+const MACRO_NOISE = /* glsl */ `
+float pr_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float pr_noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pr_hash(i), pr_hash(i + vec2(1, 0)), u.x), mix(pr_hash(i + vec2(0, 1)), pr_hash(i + vec2(1, 1)), u.x), u.y);
+}
+float pr_fbm(vec2 p) { return pr_noise(p) * 0.6 + pr_noise(p * 2.7 + 13.1) * 0.3 + pr_noise(p * 7.1 + 3.7) * 0.1; }
+`;
+
+function patch(mat: THREE.MeshStandardMaterial, def: MatDef, name: string): void {
+  const macro = def.macro ?? 0.12;
+  const special = def.special ?? '';
+  mat.customProgramCacheKey = () => `pr-${name}-${special}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = shared.uTime;
+    shader.uniforms.uBoostFlash = shared.uBoostFlash;
+    shader.uniforms.uImpact = shared.uImpact;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPrWorld;\nvarying vec2 vPrUv;\nuniform float uTime;\nuniform vec4 uImpact;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+${special === 'rubber' ? `
+  {
+    vec3 wp0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    float age = uTime - uImpact.w;
+    float d = distance(wp0, uImpact.xyz);
+    float squash = exp(-age * 9.0) * smoothstep(1.4, 0.0, d) * step(0.0, age);
+    transformed -= normal * squash * 0.12;
+  }` : ''}`)
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPrWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPrUv = uv;');
+    let frag = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPrWorld;\nvarying vec2 vPrUv;\nuniform float uTime;\nuniform float uBoostFlash;\n${MACRO_NOISE}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    // large-scale variation so repeats never read as tiles
+    float m = pr_fbm(vPrWorld.xz * 0.045 + vPrWorld.y * 0.03);
+    float m2 = pr_noise(vPrWorld.xz * 0.21 + vPrWorld.yy * 0.17);
+    diffuseColor.rgb *= 1.0 + (m - 0.5) * ${macro.toFixed(3)} * 2.0 + (m2 - 0.5) * ${(macro * 0.5).toFixed(3)};
+  }`);
+    if (special === 'boost') {
+      frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    // inlaid chevrons flowing along the track (uv.y = distance along the track, uv.x = lateral)
+    float chev = fract((vPrUv.y + abs(vPrUv.x) * 0.9) * 0.7 - uTime * 1.6);
+    float inlay = smoothstep(0.0, 0.04, chev) * (1.0 - smoothstep(0.26, 0.32, chev));
+    float edge = smoothstep(1.35, 1.25, abs(vPrUv.x));
+    float glow = inlay * edge;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35, glow);
+    totalEmissiveRadiance *= glow * (0.55 + 0.45 * sin(uTime * 6.0 + vPrUv.y)) * (1.0 + uBoostFlash * 2.5);
+  }`);
+    } else if (special === 'gravity') {
+      frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    // engraved luminous lines flowing along the surface
+    float lines = abs(fract(vPrUv.x * 0.9 + 0.5) - 0.5);
+    float line = smoothstep(0.035, 0.0, lines);
+    float flow = pow(0.5 + 0.5 * sin(vPrUv.y * 1.3 - uTime * 3.0 + vPrUv.x * 2.0), 6.0);
+    float grid = smoothstep(0.02, 0.0, abs(fract(vPrUv.y * 0.25) - 0.5) - 0.48);
+    totalEmissiveRadiance *= line * (0.25 + flow * 1.6) + grid * 0.2;
+    diffuseColor.rgb *= 1.0 - line * 0.6;
+  }`);
+    } else if (special === 'danger') {
+      frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    float stripe = smoothstep(0.45, 0.5, abs(fract((vPrWorld.x + vPrWorld.z) * 0.6 + uTime * 0.3) - 0.5));
+    totalEmissiveRadiance *= (0.35 + 0.65 * stripe) * (0.8 + 0.2 * sin(uTime * 4.0));
+  }`);
+    } else if (special === 'water') {
+      // wet stone: puddle mask lowers roughness and darkens albedo
+      frag = frag.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  {
+    float puddle = smoothstep(0.52, 0.62, pr_fbm(vPrWorld.xz * 0.18));
+    roughnessFactor = mix(roughnessFactor, 0.04, puddle);
+    diffuseColor.rgb *= mix(1.0, 0.55, puddle);
+  }`);
+    }
+    shader.fragmentShader = frag;
+  };
+}
+
+export class MaterialLibrary {
+  private cache = new Map<string, THREE.MeshStandardMaterial>();
+  constructor(private assets: AssetCache) {}
+
+  async get(name: string): Promise<THREE.MeshStandardMaterial> {
+    const hit = this.cache.get(name);
+    if (hit) return hit;
+    const def = MATERIALS[name] ?? MATERIALS.travertine;
+    const physical = !!(def.clearcoat || def.transmission);
+    const params: THREE.MeshPhysicalMaterialParameters = {
+      color: new THREE.Color(def.color ?? '#ffffff'),
+      roughness: def.roughness ?? 1,
+      metalness: def.metalness ?? 0,
+      envMapIntensity: def.envIntensity ?? 1,
+      vertexColors: true,
+    };
+    const mat = physical ? new THREE.MeshPhysicalMaterial(params) : new THREE.MeshStandardMaterial(params);
+    if (def.tex) {
+      const [map, nrm, orm] = await Promise.all([
+        this.assets.texture(`textures/${def.tex}/color.jpg`, true),
+        this.assets.texture(`textures/${def.tex}/normal.jpg`, false),
+        this.assets.texture(`textures/${def.tex}/orm.jpg`, false),
+      ]);
+      // Textures are shared between materials with different tiling, so clone the wrapper.
+      const rep = 1 / def.tile;
+      const cl = (t: THREE.Texture) => { const c = t.clone(); c.repeat.set(rep, rep); c.needsUpdate = true; return c; };
+      mat.map = cl(map);
+      mat.normalMap = cl(nrm);
+      mat.normalScale.set(def.normalScale ?? 1, def.normalScale ?? 1);
+      mat.roughnessMap = cl(orm);
+      mat.aoMap = null;
+      if ((def.metalness ?? 0) > 0) mat.metalnessMap = mat.roughnessMap;
+    }
+    if (def.emissive) {
+      mat.emissive = new THREE.Color(def.emissive);
+      mat.emissiveIntensity = def.emissiveIntensity ?? 1;
+    }
+    if (physical) {
+      const pm = mat as THREE.MeshPhysicalMaterial;
+      pm.clearcoat = def.clearcoat ?? 0;
+      pm.clearcoatRoughness = def.clearcoatRoughness ?? 0.1;
+      if (def.transmission) {
+        pm.transmission = def.transmission;
+        pm.thickness = 0.6;
+        pm.ior = 1.31;
+        pm.attenuationColor = new THREE.Color('#9fd8ff');
+        pm.attenuationDistance = 2.5;
+      }
+    }
+    patch(mat, def, name);
+    this.cache.set(name, mat);
+    return mat;
+  }
+
+  dispose(): void {
+    for (const m of this.cache.values()) {
+      for (const k of ['map', 'normalMap', 'roughnessMap'] as const) m[k]?.dispose();
+      m.dispose();
+    }
+    this.cache.clear();
+  }
+}

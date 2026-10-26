@@ -149,7 +149,7 @@ export class PostChain {
     const first: Effect[] = [this.atmosphere];
     if (q.godrays) {
       this.godrays = new GodRaysEffect(camera, sunMesh, {
-        resolutionScale: 0.5, density: 0.92, decay: 0.93, weight: 0.32, exposure: 0.55, samples: 60, clampMax: 1.0, blur: true,
+        resolutionScale: 0.5, density: 0.94, decay: 0.92, weight: 0.24, exposure: 0.42, samples: 60, clampMax: 1.0, blur: true,
       });
       first.push(this.godrays);
     }

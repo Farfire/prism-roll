@@ -68,15 +68,14 @@ export class GeomBuilder {
   }
 
   append(g: GeomBuilder): void {
-    for (let i = 0; i < g.surf.length; i++) {
-      this.pos.push(...g.pos.slice(i * 9, i * 9 + 9));
-    }
-    this.nrm.push(...g.nrm);
-    this.uv.push(...g.uv);
-    this.surf.push(...g.surf);
-    this.mat.push(...g.mat);
-    this.boost.push(...g.boost);
-    this.collide.push(...g.collide);
+    const cat = (a: number[], b: number[]) => { for (let i = 0; i < b.length; i++) a.push(b[i]); };
+    cat(this.pos, g.pos);
+    cat(this.nrm, g.nrm);
+    cat(this.uv, g.uv);
+    cat(this.surf, g.surf);
+    cat(this.mat, g.mat);
+    cat(this.boost, g.boost);
+    cat(this.collide, g.collide);
   }
 
   /** Collision-only extraction. */
