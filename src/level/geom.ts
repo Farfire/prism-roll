@@ -8,6 +8,7 @@ export interface GeomOpts {
   boostDir?: [number, number, number];
   /** If false, triangles are render-only (no collision). */
   collide?: boolean;
+  noShadow?: boolean;
 }
 
 export class GeomBuilder {
@@ -18,6 +19,8 @@ export class GeomBuilder {
   mat: number[] = [];
   boost: number[] = [];
   collide: number[] = [];
+  /** 1 = render-only decoration that should not cast shadows. */
+  noShadow: number[] = [];
   /** Optional per-vertex color (rgb, linear) for AO/tint baking. */
   col: number[] = [];
 
@@ -44,6 +47,7 @@ export class GeomBuilder {
     const bd = o.boostDir ?? [0, 0, 0];
     this.boost.push(bd[0], bd[1], bd[2]);
     this.collide.push(o.collide === false ? 0 : 1);
+    this.noShadow.push(o.noShadow ? 1 : 0);
   }
 
   /** Quad a,b,c,d in CCW order. */
@@ -76,6 +80,7 @@ export class GeomBuilder {
     cat(this.mat, g.mat);
     cat(this.boost, g.boost);
     cat(this.collide, g.collide);
+    cat(this.noShadow, g.noShadow);
   }
 
   /** Collision-only extraction. */

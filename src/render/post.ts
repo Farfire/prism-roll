@@ -142,7 +142,7 @@ export class PostChain {
       ao.configuration.halfRes = q.aoHalfRes;
       ao.configuration.depthAwareUpsampling = true;
       ao.configuration.gammaCorrection = false;
-      ao.setQualityMode('Medium');
+      ao.setQualityMode(q.aoHalfRes ? 'Low' : 'Medium');
       this.ao = ao;
       this.composer.addPass(ao);
     }

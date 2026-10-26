@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+// E2E against the packaged app (or the dev build with --dev): clean console, WebGL2, level loads,
+// the marble can be driven with the keyboard, restart and respawn work.
+import { launch, waitLoaded, frames } from './harness.mjs';
+
+const dev = process.argv.includes('--dev');
+const results = [];
+const check = (name, ok, info = '') => { results.push({ name, ok, info }); console.log(`${ok ? '✓' : '✗'} ${name}${info ? ` — ${info}` : ''}`); };
+
+const { app, page, logs } = await launch({ packaged: !dev, level: 'golden-causeway', quality: 'high', width: 1280, height: 720 });
+let failed = false;
+try {
+  await waitLoaded(page, 180000);
+  const st = await page.evaluate(() => window.__prism.state());
+  check('WebGL2 context created', st.gl === true);
+  check('level loaded', st.loaded === true && st.level === 'golden-causeway');
+  await frames(page, 30);
+  const hud = await page.evaluate(() => document.querySelector('.hud-timer')?.textContent ?? '');
+  check('HUD renders the timer', /\d\d:\d\d\.\d{3}/.test(hud), hud);
+
+  // countdown → GO, then hold W for a second: the marble must move forward (-Z)
+  await page.waitForFunction(() => window.__prism.state().state === 'playing', null, { timeout: 10000 });
+  const z0 = (await page.evaluate(() => window.__prism.state())).pos[2];
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyW');
+  const z1 = (await page.evaluate(() => window.__prism.state())).pos[2];
+  check('keyboard rolls the marble forward', z1 < z0 - 2, `Δz=${(z1 - z0).toFixed(2)}`);
+
+  // jump
+  const y0 = (await page.evaluate(() => window.__prism.state())).pos[1];
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(250);
+  const y1 = (await page.evaluate(() => window.__prism.state())).pos[1];
+  check('space jumps', y1 > y0 + 0.4, `Δy=${(y1 - y0).toFixed(2)}`);
+
+  // hold-R restart returns to the start
+  await page.waitForTimeout(800);
+  await page.keyboard.down('KeyR');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('KeyR');
+  await frames(page, 5);
+  const s2 = await page.evaluate(() => window.__prism.state());
+  check('hold R restarts the level', s2.tick < 240 && Math.abs(s2.pos[2] - 3) < 0.5, `tick=${s2.tick} z=${s2.pos[2].toFixed(2)}`);
+
+  // forced fall-out respawns
+  await page.waitForFunction(() => window.__prism.state().state === 'playing', null, { timeout: 10000 });
+  await page.evaluate(() => { const m = window.__prism.play.session.marble; m.p.set(30, -40, 0); });
+  await frames(page, 10);
+  const s3 = await page.evaluate(() => window.__prism.state());
+  check('falling out respawns', s3.respawns >= 1 && s3.pos[1] > -1, `respawns=${s3.respawns}`);
+
+  const bad = logs.filter((l) => l.type === 'error' || l.type === 'pageerror' || l.type === 'warning');
+  check('no console errors or warnings', bad.length === 0, bad.slice(0, 3).map((b) => b.text.slice(0, 160)).join(' | '));
+} catch (e) {
+  check('e2e run', false, String(e));
+} finally {
+  await app.close();
+}
+failed = results.some((r) => !r.ok);
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

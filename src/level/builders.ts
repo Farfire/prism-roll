@@ -753,7 +753,7 @@ export function buildSpire(ctx: BuildCtx, sp: SpirePiece): void {
   for (const [j, i, j1, i1] of faces) {
     const a = P[j][i], b = P[j1][i], c = P[j1][i1], d = P[j][i1];
     const na = N[j][i], nb = N[j1][i], nc = N[j1][i1], nd = N[j][i1];
-    const o = { mat: mi, collide: false };
+    const o = { mat: mi, collide: false, noShadow: true };
     const fn = faceNormal(a, b, c);
     if (dot(fn, add(na, nc)) >= 0) {
       g.tri(a, b, c, o, na, nb, nc, uvOf(a, na), uvOf(b, nb), uvOf(c, nc));

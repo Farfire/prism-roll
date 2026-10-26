@@ -16,11 +16,12 @@ export interface MoverView {
   index: number;
 }
 
+/** Groups triangles by material (+ shadow flag: key = mat * 2 + noShadow). */
 function geomToBuffers(g: GeomBuilder, filter: (mat: number) => boolean): Map<number, THREE.BufferGeometry> {
   const byMat = new Map<number, number[]>();
   for (let t = 0; t < g.triCount; t++) {
-    const m = g.mat[t];
-    if (!filter(m)) continue;
+    const m = g.mat[t] * 2 + (g.noShadow[t] ?? 0);
+    if (!filter(g.mat[t])) continue;
     let l = byMat.get(m);
     if (!l) { l = []; byMat.set(m, l); }
     l.push(t);
@@ -79,7 +80,8 @@ export class LevelView {
     onProgress?.(0.2, 'Shaping stone');
     const bounce = new THREE.Color(L.def.theme.fogColor).lerp(new THREE.Color('#c8925a'), 0.5);
     let done = 0;
-    for (const [mi, bg] of buffers) {
+    for (const [key, bg] of buffers) {
+      const mi = key >> 1;
       const name = names[mi];
       const p = bg.getAttribute('position').array as Float32Array;
       const n = bg.getAttribute('normal').array as Float32Array;
@@ -88,7 +90,7 @@ export class LevelView {
       const mat = await this.mats.get(name);
       const mesh = new THREE.Mesh(bg, mat);
       mesh.name = `course:${name}`;
-      mesh.castShadow = !MATERIALS[name]?.noShadow;
+      mesh.castShadow = !MATERIALS[name]?.noShadow && (key & 1) === 0;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
@@ -103,7 +105,8 @@ export class LevelView {
       grp.name = `mover:${i}`;
       if (cm.geom) {
         const bufs = geomToBuffers(cm.geom, (m) => m !== hidden);
-        for (const [mi, bg] of bufs) {
+        for (const [key, bg] of bufs) {
+          const mi = key >> 1;
           const p = bg.getAttribute('position').array as Float32Array;
           bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.length).fill(1), 3));
           const mesh = new THREE.Mesh(bg, await this.mats.get(names[mi]));
@@ -166,7 +169,7 @@ export class LevelView {
     const sc = th.scenery ?? defaultScenery(th.clouds.height);
     if (!sc.mountains) return;
     // Ring of ridged mountains standing out of the cloud sea (domain-warped ridged fBm).
-    const segs = q.level >= 2 ? 960 : 520, rings = q.level >= 2 ? 96 : 56;
+    const segs = q.level >= 3 ? 720 : q.level >= 2 ? 560 : 400, rings = q.level >= 3 ? 72 : q.level >= 2 ? 56 : 40;
     const pos: number[] = [], uv: number[] = [], col: number[] = [];
     const idx: number[] = [];
     const R0 = sc.mountains.distance, R1 = sc.mountains.distance + sc.mountains.depth;
@@ -230,6 +233,7 @@ export class LevelView {
     mat.color.set(sc.mountains.tint);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'mountains';
+    mesh.layers.set(SCENERY_LAYER);
     mesh.rotation.y = sc.mountains.rotation ?? 0;
     mesh.receiveShadow = false;
     mesh.castShadow = false;
@@ -282,6 +286,9 @@ export class LevelView {
 export function defaultScenery(cloudTop: number): SceneryDef {
   return { mountains: { distance: 1400, depth: 1600, base: cloudTop - 120, height: 900, mat: 'rock', tint: '#8f8f9a' } };
 }
+
+/** Far scenery: seen by the main camera, skipped by the marble's reflection camera. */
+export const SCENERY_LAYER = 3;
 
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();

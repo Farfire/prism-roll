@@ -88,8 +88,8 @@ export class MarbleView {
   private moltenMat: THREE.MeshStandardMaterial | null = null;
 
   constructor(cubeRes = 128) {
-    this.cubeRT = new THREE.WebGLCubeRenderTarget(cubeRes, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    this.cubeCam = new THREE.CubeCamera(0.12, 900, this.cubeRT);
+    this.cubeRT = new THREE.WebGLCubeRenderTarget(cubeRes, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter });
+    this.cubeCam = new THREE.CubeCamera(0.12, 160, this.cubeRT);
     this.group.add(this.spin);
     this.spin.add(this.inner);
     this.group.name = 'marble';
@@ -288,15 +288,30 @@ export class MarbleView {
     (this.caustic.material as THREE.MeshBasicMaterial).color.copy(c).multiplyScalar(2.0);
   }
 
-  /** Update the reflection cube map (marble hidden). */
+  /**
+   * Update the reflection cube map, one face per call (round robin) so the cost is spread over
+   * frames. `force` renders all six faces (load time). The marble is hidden while rendering.
+   */
   updateCube(renderer: THREE.WebGLRenderer, scene: THREE.Scene, force = false): void {
     this.frame++;
-    if (!force && (this.cubeEvery <= 0 || this.frame % this.cubeEvery !== 0)) return;
+    if (!force && this.cubeEvery <= 0) return;
     this.group.visible = false;
     const shadowAuto = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     this.cubeCam.position.copy(this.group.position);
-    this.cubeCam.update(renderer, scene);
+    this.cubeCam.updateMatrixWorld(true);
+    const cams = this.cubeCam.children as THREE.PerspectiveCamera[];
+    const prevRT = renderer.getRenderTarget();
+    const prevMip = renderer.autoClear;
+    const faces = force ? [0, 1, 2, 3, 4, 5] : [this.frame % 6];
+    for (const f of faces) {
+      const cam = cams[f];
+      cam.layers.set(0); // course + items; mountains/far scenery live on layer 3
+      renderer.setRenderTarget(this.cubeRT, f);
+      renderer.render(scene, cam);
+    }
+    renderer.setRenderTarget(prevRT);
+    renderer.autoClear = prevMip;
     renderer.shadowMap.autoUpdate = shadowAuto;
     this.group.visible = true;
   }

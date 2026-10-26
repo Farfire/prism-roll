@@ -74,6 +74,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+    (this.renderer as unknown as { transmissionResolutionScale: number }).transmissionResolutionScale = 0.5;
     this.assets.maxAnisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     if (new URLSearchParams(location.search).has('gldebug')) this.instrumentGL();
     this.mats = new MaterialLibrary(this.assets);
@@ -204,6 +205,7 @@ export class Engine {
     // marble's reflection cube camera doesn't (rendering transmission inside a cube camera breaks
     // the frame in three r186).
     this.cam.camera.layers.enable(TRANSMISSIVE_LAYER);
+    this.cam.camera.layers.enable(3); // far scenery
     for (const l of this.csm?.lights ?? (this.sun ? [this.sun] : [])) l.shadow.camera.layers.enable(TRANSMISSIVE_LAYER);
     root.traverse((o) => {
       const m = o as THREE.Mesh;
