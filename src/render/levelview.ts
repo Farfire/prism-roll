@@ -268,6 +268,8 @@ export class LevelView {
     await this.buildMountainRing(q, mt.distance, mt.depth, mt.base, mt.height, mt.rotation ?? 0, 0, mt);
     if (sc.canyon) await this.buildCanyon(sc.canyon);
     await this.buildMountainRing(q, mt.distance * 0.52, mt.depth * 0.32, mt.base, mt.height * 0.36, (mt.rotation ?? 0) + 1.9, 913, mt);
+    // a third, far range that reads pale through the haze (aerial perspective depth)
+    if (q.level >= 1 && mt.distance > 600) await this.buildMountainRing(q, mt.distance * 1.75, mt.depth * 0.8, mt.base, mt.height * 1.25, (mt.rotation ?? 0) + 4.1, 2711, mt);
   }
 
   private async buildMountainRing(
@@ -275,8 +277,12 @@ export class LevelView {
     mt: NonNullable<NonNullable<LevelDef['theme']['scenery']>['mountains']>,
   ): Promise<void> {
     // Ring of ridged mountains standing out of the cloud sea (domain-warped ridged fBm).
-    const near = seed !== 0;
-    const segs = (q.level >= 3 ? 720 : q.level >= 2 ? 560 : 400) / (near ? 2 : 1), rings = (q.level >= 3 ? 72 : q.level >= 2 ? 56 : 40) / (near ? 2 : 1);
+    const near = seed === 913, far = seed === 2711;
+    const segs = Math.round((q.level >= 3 ? 1200 : q.level >= 2 ? 960 : 480) / (near ? 2 : far ? 1.6 : 1));
+    const rings = Math.round((q.level >= 3 ? 96 : q.level >= 2 ? 80 : 44) / (near ? 2 : far ? 1.6 : 1));
+    // octaves finer than the vertex spacing alias into jagged facets: stop at about 3 vertices per wavelength
+    const spacing = (2 * Math.PI * R0) / segs;
+    const octaves = Math.max(3, Math.min(7, Math.floor(Math.log((900 / (spacing * 3))) / Math.log(2.07)) + 1));
     const pos: number[] = [], uv: number[] = [], col: number[] = [];
     const idx: number[] = [];
     const R1 = R0 + depth;
@@ -286,7 +292,7 @@ export class LevelView {
       const x = x0 + seed + off, z = z0 - seed * 0.7 + off;
       const wx = x + fbm2(x * 0.0011, z * 0.0011) * 420, wz = z + fbm2(x * 0.0011 + 7.3, z * 0.0011 - 2.1) * 420;
       let a = 0, amp = 1, f = 1 / 900, tot = 0;
-      for (let o = 0; o < 7; o++) {
+      for (let o = 0; o < octaves; o++) {
         const n = 1 - Math.abs(noise2(wx * f, wz * f) * 2 - 1);
         a += n * n * amp * (o === 0 ? 1 : Math.min(1, a / tot * 1.4));
         tot += amp;
@@ -327,7 +333,8 @@ export class LevelView {
       for (let k = 0; k < P.count; k++) {
         const y = P.getY(k), ny = N.getY(k);
         const snow = smoothstep(snowLine, snowLine + hmax * 0.15, y + (ny - 0.6) * hmax * 0.2) * smoothstep(0.45, 0.75, ny);
-        const v = 1 + snow * 2.2;
+        // slope shading: steep faces and gullies darker, so the forms read through the haze
+        const v = (0.62 + 0.38 * smoothstep(0.35, 0.9, ny)) * (1 + snow * 2.2);
         C.setXYZ(k, v * 0.98, v * 0.99, v * 1.03);
       }
     }
@@ -343,6 +350,7 @@ export class LevelView {
     }
     mat.color.set(mt.tint);
     if (near) mat.color.multiplyScalar(0.72);
+    if (far) mat.color.lerp(new THREE.Color(this.level.def.theme.fogColor), 0.55);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = near ? 'mountains-near' : 'mountains';
     mesh.layers.set(SCENERY_LAYER);
