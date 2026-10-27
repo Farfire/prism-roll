@@ -212,7 +212,9 @@ export class LevelView {
     const idx: number[] = [];
     const R1 = R0 + depth;
     const hgt = (x0: number, z0: number, e: number) => {
-      const x = x0 + seed, z = z0 - seed * 0.7;
+      // close rings sample the noise away from its origin lattice point (which is flat)
+      const off = R0 < 800 ? 4000 : 0;
+      const x = x0 + seed + off, z = z0 - seed * 0.7 + off;
       const wx = x + fbm2(x * 0.0011, z * 0.0011) * 420, wz = z + fbm2(x * 0.0011 + 7.3, z * 0.0011 - 2.1) * 420;
       let a = 0, amp = 1, f = 1 / 900, tot = 0;
       for (let o = 0; o < 7; o++) {
