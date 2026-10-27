@@ -26,6 +26,7 @@ describe('golden replays', () => {
       gemsSeen.set(def.id, seen);
       expect(s.finished).toBe(true);
       expect(s.gemCount).toBe(def.gems.length);
+      expect(s.respawns, 'golden replays are clean runs').toBe(0);
       expect(seen.size).toBe(def.gems.length);
       // bit-identical to the recording
       expect(s.timerTicks).toBe(r.ticks);

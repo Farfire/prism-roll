@@ -126,15 +126,16 @@ export const goldenCauseway: LevelDef = {
   pieces,
   movers,
   killY: -26,
-  par: { diamond: 27.5, gold: 31, silver: 37.7 }, // autopilot golden replay 26.95 s × 1.02 / 1.15 / 1.4
+  par: { diamond: 22.2, gold: 25, silver: 30.5 }, // clean autopilot golden replay 21.78 s × 1.02 / 1.15 / 1.4
   autopilot: [
     { p: [0, 0, -5] },
     { p: [1.6, 0, -28], r: 0.6 },
     { p: [0, 0, -38] },
     { p: [0, 2.5, -53] },
     { p: [-4.6, 2.5, -63.5], r: 0.7, speed: 0.6 },
-    { p: [0, 2.5, -69] },
-    { p: [0, 0, -80] },
+    { p: [-1.2, 2.5, -66.5], r: 0.8, speed: 0.55 },
+    { p: [0, 2.5, -69.5], r: 0.6, speed: 0.6 },
+    { p: [0, 0, -80], speed: 0.75 },
     { p: [0, 0, -97], speed: 0.8 },
     { p: [0, 0, -112], speed: 0.8 },
     { p: [0, 0, -117.6], jump: true, speed: 0.3, r: 0.6 },

@@ -34,6 +34,7 @@ describe.skipIf(!RECORD)('record golden replays', () => {
       const m = s.marble.p;
       console.log(`${def.id}: finished=${s.finished} time=${s.time.toFixed(3)} gems=${s.gemCount}/${s.gems.length} respawns=${s.respawns} wp=${bot.idx}/${def.autopilot.length} pos=${m.x.toFixed(1)},${m.y.toFixed(1)},${m.z.toFixed(1)}`);
       expect(s.finished).toBe(true);
+      expect(s.respawns).toBe(0);
       mkdirSync('replays', { recursive: true });
       writeFileSync(join('replays', `${def.id}.json`), encodeReplay({ version: 1, levelId: def.id, time: s.time, ticks: s.timerTicks, frames }));
     }, 600000);
