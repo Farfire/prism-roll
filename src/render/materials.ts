@@ -25,6 +25,8 @@ export interface MatDef {
   transmission?: number;
   /** Slab size (world units) for grout joints with per-slab tint on upward faces. */
   slabs?: number;
+  /** World-space triplanar colour mapping (no UV seams on sculpted rock); scale = uvScale / tile. */
+  triplanar?: number;
   /** Albedo multiplier on vertical / downward faces (slab sides read darker than the walking surface). */
   sideDark?: number;
   /** Render-only, no shadows cast (e.g. distant scenery). */
@@ -44,8 +46,8 @@ export const MATERIALS: Record<string, MatDef> = {
   redSandstone: { tex: 'red_sandstone_wall', tile: 4, color: '#ffd2b3', roughness: 1, macro: 0.2 },
   sandstone: { tex: 'sandstone_cracks', tile: 5, color: '#ffd9b8', roughness: 1, macro: 0.25 },
   canyonRock: { tex: 'cliff_side', tile: 9, color: '#ffffff', roughness: 1, normalScale: 1.6, macro: 0.3 },
-  rock: { tex: 'rock_face_03', tile: 7, color: '#e8d2bc', roughness: 1, normalScale: 1.6, macro: 0.3 },
-  mossRock: { tex: 'mossy_rock', tile: 6, color: '#ffffff', roughness: 1, macro: 0.25 },
+  rock: { tex: 'rock_face_03', tile: 7, color: '#e8d2bc', roughness: 1, normalScale: 0.5, macro: 0.3, triplanar: 0.25 },
+  mossRock: { tex: 'mossy_rock', tile: 6, color: '#ffffff', roughness: 1, normalScale: 0.5, macro: 0.25, triplanar: 0.25 },
   soil: { tex: 'forest_ground_04', tile: 5, color: '#ffffff', roughness: 1, macro: 0.25 },
   grassGround: { tex: 'grass_path_2', tile: 5, color: '#e6f0c8', roughness: 1, macro: 0.3 },
   basalt: { tex: 'volcanic_rock_tiles', tile: 3, color: '#b8b8c0', roughness: 0.55, macro: 0.15, special: 'water' },
@@ -139,6 +141,18 @@ ${special === 'rubber' ? `
     float prEdge = smoothstep(3.0, 7.0, prK) * (1.0 - smoothstep(0.03, 0.12, prPix));
     diffuseColor.rgb *= 1.0 + prEdge * 0.22;
     roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, prEdge);
+  }
+#endif`);
+    }
+    if (def.triplanar) {
+      // replace the UV lookup: blend three world-axis projections by the (smooth) world normal
+      frag = frag.replace('#include <map_fragment>', `#ifdef USE_MAP
+  {
+    vec3 tpn = abs(inverseTransformDirection(normalize(vNormal), viewMatrix));
+    tpn = pow(tpn, vec3(4.0)); tpn /= dot(tpn, vec3(1.0));
+    vec3 tp = vPrWorld * ${(def.triplanar / def.tile).toFixed(5)};
+    vec4 tpc = texture2D(map, tp.zy) * tpn.x + texture2D(map, tp.xz) * tpn.y + texture2D(map, tp.xy) * tpn.z;
+    diffuseColor *= tpc;
   }
 #endif`);
     }

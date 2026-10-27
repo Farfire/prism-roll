@@ -67,7 +67,24 @@ export const floatingGardens: LevelDef = {
     ambient: 'petals',
     bloom: 0.5,
     godrays: 0.7,
-    scenery: { mountains: { distance: 1500, depth: 1800, base: -120, height: 520, mat: 'mossRock', tint: '#8fa39a', rotation: 1.2 } },
+    scenery: {
+      mountains: { distance: 1500, depth: 1800, base: -120, height: 520, mat: 'mossRock', tint: '#8fa39a', rotation: 1.2 },
+      // blossoming trees on the island rims (leaning outward, clear of the line of play)
+      trees: [
+        { pos: [-4.6, 0, -3.2], height: 3.4, lean: 200 }, { pos: [5.2, 0, -3.8], height: 2.8, lean: 340 },
+        { pos: [-4.4, 0, -31.8], height: 2.9, lean: 190 },
+        { pos: [4.4, 7, -39.2], height: 3.6, lean: 340 }, { pos: [-4.5, 7, -47], height: 3.0, lean: 160 },
+        { pos: [-5.6, -3.5, -86.8], height: 3.8, lean: 200 }, { pos: [5.8, -3.5, -75.6], height: 3.2, lean: 10 },
+        { pos: [-4.6, -2, -110.6], height: 3.3, lean: 190 }, { pos: [4.6, -2, -119.8], height: 3.0, lean: 330 },
+      ],
+      waterfalls: [
+        { pos: [6.1, -0.8, -1.5], yaw: 0, width: 1.7, drop: 46 },
+        { pos: [-5.6, 6.0, -42.5], yaw: 180, width: 2.1, drop: 58 },
+        { pos: [-7.1, -4.4, -79], yaw: 180, width: 2.4, drop: 44 },
+        { pos: [6.1, -3.0, -116], yaw: 0, width: 1.6, drop: 40 },
+      ],
+      birds: { center: [0, 16, -60], radius: 55, count: 11 },
+    },
   },
   start: { pos: [0, 0, 3], yaw: 0 },
   finish: { pos: [0, -2, -116] },

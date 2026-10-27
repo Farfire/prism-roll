@@ -80,3 +80,11 @@ A fresh-context reviewer looked at all 61 High shots. Verdicts: Golden Causeway 
 - **Reflections were never live**: three re-filters a render-target cube used as an envMap only when `texture.needsPMREMUpdate` is set, so every reflective skin sampled the cube as it was at load. That explains review #3's "same blobs everywhere". Now refreshed every 3 frames.
 - **New default skin, Wet Steel**: metal with satin roughness under a sharp wet clearcoat with a procedural droplet clearcoat normal map; engraved grooves keep rolling readable. Save v3 moves saves still on the old default (Cat's-Eye) to it. Cat's-Eye stays unlocked.
 - Perf after these changes (hidden window 1512×982, Golden Causeway replay, uncapped): High 11.5 ms avg (87 fps), Medium 8.4 ms (119 fps), Low 2.9 ms. No regression.
+
+## 2026-10-27 — Polish pass 3 (review #3 open items)
+- **Red Canyon**: new `canyon` scenery: stratified cliff walls swept along the course, with eroded faces, strata ledges, a rim and a plateau beyond. The walls cast shadows and never fold back across the path on tight turns. The course uses natural sandstone instead of brick. Bug found on the way: the right-hand wall's winding was inverted (backface-culled), which made it look like an overhead band.
+- **Clockwork Cathedral**: veined stone walls instead of brick; a finer, warmer walnut; polished gear brass. Hazards glow only in their stripes (the bodies were reading as orange plastic).
+- **Mountains**: denser rings, noise octaves capped at the mesh resolution (the jagged facets were aliasing), slope shading, and a third far range for aerial depth.
+- **Floating Gardens**: blossoming trees (curved trunks, branches, crowns of alpha-tested blossom cards with outward normals, cut-out shadows, wind), waterfalls (an animated streaked sheet that dissolves into the clouds) and a circling flock of birds. All render-only, so physics and replays are untouched.
+- **Triplanar mapping** for rock and mossRock removes the zig-zag UV seams on sculpted undersides.
+- Perf, Floating Gardens (the heaviest level now): High 12.0 ms avg (83 fps), Medium 8.8 ms (114 fps).

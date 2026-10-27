@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { LevelDef } from '../level/types';
 import { MeshBVH } from 'three-mesh-bvh';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CompiledLevel } from '../level/compile';
 import type { GeomBuilder } from '../level/geom';
 import { MaterialLibrary, MATERIALS, shared } from './materials';
@@ -262,11 +263,12 @@ export class LevelView {
     const th = this.level.def.theme;
     const sc = th.scenery ?? defaultScenery(th.clouds.height);
     const mt = sc.mountains;
-    if (!mt) { if (sc.canyon) await this.buildCanyon(sc.canyon); return; }
+    if (!mt) { if (sc.canyon) await this.buildCanyon(sc.canyon); this.buildLife(sc); return; }
     // Two layers: the main far range, and a lower, nearer ridge line in front of it that reads
     // darker and less hazy, so the background has depth instead of one cut-out silhouette.
     await this.buildMountainRing(q, mt.distance, mt.depth, mt.base, mt.height, mt.rotation ?? 0, 0, mt);
     if (sc.canyon) await this.buildCanyon(sc.canyon);
+    this.buildLife(sc);
     await this.buildMountainRing(q, mt.distance * 0.52, mt.depth * 0.32, mt.base, mt.height * 0.36, (mt.rotation ?? 0) + 1.9, 913, mt);
     // a third, far range that reads pale through the haze (aerial perspective depth)
     if (q.level >= 1 && mt.distance > 600) await this.buildMountainRing(q, mt.distance * 1.75, mt.depth * 0.8, mt.base, mt.height * 1.25, (mt.rotation ?? 0) + 4.1, 2711, mt);
@@ -358,6 +360,211 @@ export class LevelView {
     mesh.receiveShadow = false;
     mesh.castShadow = false;
     this.group.add(mesh);
+    this.disposables.push(geo, mat);
+  }
+
+  /** Trees, waterfalls and birds: render-only life for garden-like levels. */
+  private buildLife(sc: SceneryDef): void {
+    if (sc.trees?.length) this.buildTrees(sc.trees);
+    if (sc.waterfalls?.length) this.buildWaterfalls(sc.waterfalls);
+    if (sc.birds) this.buildBirds(sc.birds);
+  }
+
+  private buildTrees(trees: NonNullable<SceneryDef['trees']>): void {
+    const bark: THREE.BufferGeometry[] = [], leaves: THREE.BufferGeometry[] = [];
+    const col = (g: THREE.BufferGeometry, c: THREE.Color, jitter: () => number) => {
+      const n = g.getAttribute('position').count, a = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) { const j = jitter(); a[k * 3] = c.r * j; a[k * 3 + 1] = c.g * j; a[k * 3 + 2] = c.b * j; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      return g;
+    };
+    const barkC = new THREE.Color('#5b4434'), blossom = [new THREE.Color('#f6c0cf'), new THREE.Color('#f9d8e0'), new THREE.Color('#eaa2b8')];
+    for (const t of trees) {
+      let seed = t.seed ?? Math.round(t.pos[0] * 13 + t.pos[2] * 7) + 999;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const lean = ((t.lean ?? rnd() * 360) * Math.PI) / 180, lx = Math.cos(lean), lz = Math.sin(lean);
+      const H = t.height;
+      // trunk: tapered, curving toward the lean direction
+      const trunk = new THREE.CylinderGeometry(0.09 * H / 3, 0.2 * H / 3, H, 10, 8, true).translate(0, H / 2, 0);
+      const p = trunk.getAttribute('position');
+      for (let k = 0; k < p.count; k++) { const y = p.getY(k), b = (y / H) ** 2 * H * 0.28; p.setXYZ(k, p.getX(k) + lx * b, y, p.getZ(k) + lz * b); }
+      trunk.translate(t.pos[0], t.pos[1], t.pos[2]);
+      bark.push(col(trunk.toNonIndexed(), barkC, () => 0.85 + rnd() * 0.3));
+      const top = new THREE.Vector3(t.pos[0] + lx * H * 0.28, t.pos[1] + H, t.pos[2] + lz * H * 0.28);
+      // branches fanning out from the upper trunk
+      for (let b = 0; b < 4; b++) {
+        const a = rnd() * Math.PI * 2, L = H * (0.35 + rnd() * 0.25);
+        const br = new THREE.CylinderGeometry(0.03, 0.07, L, 6, 1, true).translate(0, L / 2, 0);
+        br.rotateZ(0.7 + rnd() * 0.4).rotateY(a);
+        br.translate(top.x - lx * H * 0.12, top.y - H * 0.25, top.z - lz * H * 0.12);
+        bark.push(col(br.toNonIndexed(), barkC, () => 0.9));
+      }
+      // canopy: clusters of alpha-tested blossom cards; normals bent outward from each cluster
+      // centre so the crown shades like a soft volume rather than a set of flat quads
+      const clusters = 6 + Math.floor(rnd() * 3);
+      for (let c = 0; c < clusters; c++) {
+        const a = rnd() * Math.PI * 2, d = rnd() * H * 0.38;
+        const cc = new THREE.Vector3(top.x + Math.cos(a) * d, top.y + (rnd() - 0.35) * H * 0.22, top.z + Math.sin(a) * d);
+        const cr = H * (0.22 + rnd() * 0.12);
+        const cards = 46;
+        const P3: number[] = [], N3: number[] = [], U2: number[] = [], C3: number[] = [];
+        const bc = blossom[Math.floor(rnd() * blossom.length)];
+        for (let k = 0; k < cards; k++) {
+          // point in a squashed ellipsoid, biased to the surface
+          const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, rr = cr * Math.pow(rnd(), 0.35);
+          const sxy = Math.sqrt(1 - u * u);
+          const o = new THREE.Vector3(Math.cos(th) * sxy * rr, u * rr * 0.7, Math.sin(th) * sxy * rr);
+          const cpos = cc.clone().add(o);
+          const nrm = o.clone().normalize();
+          const sz = H * (0.13 + rnd() * 0.08);
+          const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI));
+          const ax = new THREE.Vector3(sz, 0, 0).applyQuaternion(q), ay = new THREE.Vector3(0, sz, 0).applyQuaternion(q);
+          const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+          const tile = Math.floor(rnd() * 4); // 2×2 atlas of blossom sprays
+          const j = 0.85 + rnd() * 0.25;
+          for (const [cx, cy] of corners) {
+            P3.push(cpos.x + ax.x * cx + ay.x * cy, cpos.y + ax.y * cx + ay.y * cy, cpos.z + ax.z * cx + ay.z * cy);
+            N3.push(nrm.x, nrm.y, nrm.z);
+            U2.push(((tile % 2) + (cx + 1) / 2) / 2, (Math.floor(tile / 2) + (cy + 1) / 2) / 2);
+            C3.push(bc.r * j, bc.g * j, bc.b * j);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(C3, 3));
+        leaves.push(g);
+      }
+    }
+    const barkGeo = mergeGeometries(bark)!, leafGeo = mergeGeometries(leaves)!;
+    barkGeo.computeVertexNormals();
+    const barkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const blossomTex = blossomAtlas();
+    this.disposables.push(blossomTex);
+    const leafMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, map: blossomTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7,
+      emissive: new THREE.Color('#6a2c3c'), emissiveIntensity: 0.22, emissiveMap: blossomTex,
+    });
+    leafMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = shared.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+  transformed.x += sin(uTime * 1.3 + position.x * 0.4 + position.z * 0.3) * 0.06;
+  transformed.z += cos(uTime * 1.1 + position.z * 0.5) * 0.04;`);
+    };
+    leafMat.customProgramCacheKey = () => 'pr-blossom';
+    for (const [geo, mat, name] of [[barkGeo, barkMat, 'trees-bark'], [leafGeo, leafMat, 'trees-blossom']] as const) {
+      const m = new THREE.Mesh(geo, mat);
+      if (name === 'trees-blossom') {
+        // shadows follow the blossom cutouts, not the card quads
+        m.customDepthMaterial = new THREE.MeshDepthMaterial({ map: (mat as THREE.MeshStandardMaterial).map, alphaTest: 0.45, depthPacking: THREE.RGBADepthPacking });
+        this.disposables.push(m.customDepthMaterial);
+      }
+      m.name = name;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.group.add(m);
+      this.disposables.push(geo, mat);
+    }
+    for (const g of [...bark, ...leaves]) g.dispose();
+  }
+
+  private buildWaterfalls(falls: NonNullable<SceneryDef['waterfalls']>): void {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (const f of falls) {
+      const yaw = (f.yaw * Math.PI) / 180, dx = Math.cos(yaw), dz = Math.sin(yaw), sx = -dz, sz = dx;
+      const N = 40, base = pos.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        // a ballistic sheet: pours out over the lip, then falls nearly straight, widening a little
+        const out = 0.6 + Math.sqrt(t) * 3.2, y = -t * t * f.drop * 0.35 - t * f.drop * 0.65;
+        const w = f.width * (0.5 + t * 0.35);
+        for (const s of [-1, 1]) {
+          pos.push(f.pos[0] + dx * out + sx * w * s, f.pos[1] + y, f.pos[2] + dz * out + sz * w * s);
+          uv.push(s < 0 ? 0 : 1, t * f.drop / 4);
+        }
+        if (i < N) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const fogC = new THREE.Color(this.level.def.theme.fogColor);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: shared.uTime, uTint: { value: new THREE.Color('#eaf6ff') }, uFog: { value: fogC } },
+      vertexShader: `varying vec2 vUv; varying float vDepth;
+void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uTint; uniform vec3 uFog; varying vec2 vUv; varying float vDepth;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float x = vUv.x, y = vUv.y;
+  float streak = n(vec2(x * 18.0, y * 0.6 - uTime * 2.6)) * 0.6 + n(vec2(x * 41.0, y * 1.7 - uTime * 4.1)) * 0.4;
+  float edge = smoothstep(0.0, 0.18, x) * smoothstep(1.0, 0.82, x);
+  float a = (0.25 + 0.75 * smoothstep(0.35, 0.75, streak)) * edge;
+  a *= smoothstep(0.0, 0.4, y) * 0.5 + 0.5;
+  a *= 1.0 - smoothstep(6.0, 11.0, y); // dissolves into mist / clouds below
+  vec3 c = mix(uTint * 0.75, uTint * 1.25, streak);
+  c = mix(c, uFog, clamp(vDepth / 260.0, 0.0, 0.7));
+  gl_FragColor = vec4(c, a * 0.85);
+}`,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'waterfalls';
+    mesh.renderOrder = 4;
+    this.group.add(mesh);
+    this.disposables.push(geo, mat);
+  }
+
+  private buildBirds(b: NonNullable<SceneryDef['birds']>): void {
+    // one bird: a small body and two swept wings (x = span, z = forward)
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0, 0.35, -0.05, 0, -0.3, 0.05, 0, -0.3, // body
+      0, 0, 0.12, -0.75, 0.05, -0.2, 0, 0, -0.12, // left wing
+      0, 0, 0.12, 0, 0, -0.12, 0.75, 0.05, -0.2, // right wing
+    ], 3));
+    geo.computeVertexNormals();
+    const params = new Float32Array(b.count * 4);
+    let seed = 77;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < b.count; i++) {
+      params[i * 4] = b.radius * (0.6 + rnd() * 0.6);
+      params[i * 4 + 1] = (0.12 + rnd() * 0.08) * (rnd() < 0.2 ? -1 : 1);
+      params[i * 4 + 2] = rnd() * Math.PI * 2;
+      params[i * 4 + 3] = (rnd() - 0.5) * 14;
+    }
+    geo.setAttribute('aBird', new THREE.InstancedBufferAttribute(params, 4));
+    const mat = new THREE.MeshBasicMaterial({ color: '#2b2a30', side: THREE.DoubleSide });
+    const center = new THREE.Vector3(...b.center);
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = shared.uTime;
+      sh.uniforms.uCenter = { value: center };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uCenter;\nattribute vec4 aBird;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+  {
+    float ang = aBird.z + uTime * aBird.y;
+    float dir = sign(aBird.y);
+    vec3 c = uCenter + vec3(cos(ang) * aBird.x, aBird.w + sin(uTime * 0.4 + aBird.z) * 2.5, sin(ang) * aBird.x);
+    vec3 fwd = normalize(vec3(-sin(ang), 0.0, cos(ang))) * dir;
+    vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+    float flap = sin(uTime * 7.0 + aBird.z * 5.0) * 0.5 + 0.15;
+    vec3 lp = transformed;
+    lp.y += flap * abs(lp.x) * 0.9;
+    transformed = c + right * lp.x * 1.4 + vec3(0.0, 1.0, 0.0) * lp.y * 1.4 + fwd * lp.z * 1.4;
+  }`);
+    };
+    mat.customProgramCacheKey = () => 'pr-birds';
+    const inst = new THREE.InstancedMesh(geo, mat, b.count);
+    inst.frustumCulled = false;
+    inst.name = 'birds';
+    this.group.add(inst);
     this.disposables.push(geo, mat);
   }
 
@@ -480,6 +687,36 @@ export const SCENERY_LAYER = 3;
 
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
+
+/** 2×2 atlas of blossom sprays: clusters of five-petal flowers on a transparent ground. */
+function blossomAtlas(): THREE.CanvasTexture {
+  const S = 512, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d')!;
+  let seed = 4242;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let t = 0; t < 4; t++) {
+    const ox = (t % 2) * S / 2, oy = Math.floor(t / 2) * S / 2, R = S / 4;
+    // twig
+    g.strokeStyle = 'rgba(70,50,40,1)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(ox + R * 0.2, oy + R * 1.8); g.quadraticCurveTo(ox + R, oy + R, ox + R * 1.7, oy + R * 0.3); g.stroke();
+    for (let f = 0; f < 22; f++) {
+      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * R * 0.78;
+      const x = ox + R + Math.cos(a) * d, y = oy + R + Math.sin(a) * d, pr = 9 + rnd() * 9;
+      const shade = 225 + Math.floor(rnd() * 30);
+      for (let k = 0; k < 5; k++) {
+        const pa = (k / 5) * Math.PI * 2 + rnd();
+        g.fillStyle = `rgb(${shade},${shade - 10 - Math.floor(rnd() * 20)},${shade - 5})`;
+        g.beginPath(); g.ellipse(x + Math.cos(pa) * pr * 0.55, y + Math.sin(pa) * pr * 0.55, pr * 0.55, pr * 0.36, pa, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = 'rgb(255,214,120)'; g.beginPath(); g.arc(x, y, pr * 0.18, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
 
 function hash2(x: number, y: number): number {
   let h = (x * 374761393 + y * 668265263) | 0;

@@ -216,6 +216,12 @@ export interface SceneryDef {
    * the canyon floor centre line in xz; `offsets` are the distances to the [left, right] walls.
    */
   canyon?: { path: [number, number][]; offsets: [number, number]; base: number; top: number; mat: string; tint: string; seed?: number };
+  /** Blossoming trees (render-only): base position, height, and lean direction in degrees. */
+  trees?: { pos: Vec3; height: number; lean?: number; seed?: number }[];
+  /** Waterfalls spilling off an edge (render-only): lip position, outward direction (deg), width, drop. */
+  waterfalls?: { pos: Vec3; yaw: number; width: number; drop: number }[];
+  /** A flock circling a centre point. */
+  birds?: { center: Vec3; radius: number; count: number };
 }
 
 export interface LevelDef {
