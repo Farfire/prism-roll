@@ -458,7 +458,14 @@ export function roundedBox(ctx: BuildCtx, center: V, size: V, rot: V, mat: strin
     const d = norm(sub(p, inner));
     return { p: add(inner, mul(d, r)), n: d };
   };
+  // boost pads: top-face UVs run (lateral, along the push) from the pad centre, which is what the
+  // chevron shader expects (on tracks the same frame comes from the sweep)
+  const bd = boost ? norm([boost[0], 0, boost[2]] as V) : null;
   const uvOf = (wp: V, n: V): V => {
+    if (bd && n[1] > 0.7) {
+      const dx = wp[0] - center[0], dz = wp[2] - center[2];
+      return [dx * -bd[2] + dz * bd[0], dx * bd[0] + dz * bd[2]];
+    }
     const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
     if (ay >= ax && ay >= az) return [wp[0], wp[2]];
     if (ax >= az) return [wp[2], wp[1]];
@@ -723,7 +730,9 @@ export function buildSpire(ctx: BuildCtx, sp: SpirePiece): void {
   for (let j = 0; j <= rings; j++) {
     const t = j / rings; // 0 top .. 1 tip
     const row: V[] = [];
-    const prof = Math.pow(1 - t, 0.85) * (1 - 0.12 * Math.sin(t * 9 + seed)) + 0.02;
+    // rock collar: the top rings flare out and rise so the rock wraps the slab's lower edge
+    const collar = j === 0 ? 1.12 : j === 1 ? 1.08 : 1;
+    const prof = (Math.pow(1 - t, 0.85) * (1 - 0.12 * Math.sin(t * 9 + seed)) + 0.02) * collar;
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * Math.PI * 2;
       let x = Math.cos(a) * sp.radius * prof, z = Math.sin(a) * sp.radius * asp * prof;
@@ -733,7 +742,7 @@ export function buildSpire(ctx: BuildCtx, sp: SpirePiece): void {
       const strata = 0.08 * Math.sin(y * 2.3 + vnoise3(x * 0.2, 0, z * 0.2, seed) * 4);
       const k = 1 + (n - 0.45) * 0.55 * (j === 0 ? 0.25 : 1) + strata;
       x *= k; z *= k;
-      row.push([sp.pos[0] + x * cy + z * sy, sp.pos[1] + y - (j === 0 ? 0.05 : 0), sp.pos[2] - x * sy + z * cy]);
+      row.push([sp.pos[0] + x * cy + z * sy, sp.pos[1] + y + (j === 0 ? 0.5 : 0), sp.pos[2] - x * sy + z * cy]);
     }
     P.push(row);
   }

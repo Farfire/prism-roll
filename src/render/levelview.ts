@@ -402,6 +402,7 @@ export class LevelView {
     if (sc.trees?.length) this.buildTrees(sc.trees);
     if (sc.waterfalls?.length) this.buildWaterfalls(sc.waterfalls);
     if (sc.birds) this.buildBirds(sc.birds);
+    if (sc.lamps) this.buildLamps(sc.lamps);
   }
 
   private buildTrees(trees: NonNullable<SceneryDef['trees']>): void {
@@ -553,6 +554,47 @@ void main() {
     mesh.renderOrder = 4;
     this.group.add(mesh);
     this.disposables.push(geo, mat);
+  }
+
+  /**
+   * Sodium street lamps: a post, an emissive head and an additive light pool on the ground (a decal,
+   * not a real light, so a street full of them costs a few draw calls).
+   */
+  private buildLamps(l: NonNullable<SceneryDef['lamps']>): void {
+    const col = new THREE.Color(l.color ?? '#ffb060');
+    const posts: THREE.Matrix4[] = [], heads: THREE.Matrix4[] = [], pools: THREE.Matrix4[] = [];
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const down = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    // positions come from the compiler, which also made the posts colliders
+    for (const [x, y, z] of this.level.lamps) {
+      posts.push(m.compose(p.set(x, y + 1.6, z), q.identity(), s.set(1, 1, 1)).clone());
+      heads.push(m.compose(p.set(x, y + 3.25, z), q.identity(), s.set(1, 1, 1)).clone());
+      pools.push(m.compose(p.set(x, y + 0.02, z), down, s.set(1, 1, 1)).clone());
+    }
+    if (!posts.length) return;
+    const postGeo = new THREE.CylinderGeometry(0.05, 0.08, 3.2, 8);
+    const headGeo = new THREE.SphereGeometry(0.16, 16, 10);
+    const poolGeo = new THREE.CircleGeometry(2.6, 32);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#1c1d22', metalness: 0.8, roughness: 0.35 });
+    const headMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(9) });
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g2 = c.getContext('2d')!;
+    const grd = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,0.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, 128, 128);
+    const poolTex = new THREE.CanvasTexture(c);
+    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, color: col.clone().multiplyScalar(0.32), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    for (const [geo, mat, list, name, shadow] of [[postGeo, postMat, posts, 'lamp-posts', true], [headGeo, headMat, heads, 'lamp-heads', false], [poolGeo, poolMat, pools, 'lamp-pools', false]] as const) {
+      const inst = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((mm, k) => inst.setMatrixAt(k, mm));
+      inst.name = name;
+      inst.castShadow = shadow;
+      if (name === 'lamp-pools') inst.renderOrder = 3;
+      this.group.add(inst);
+      this.disposables.push(geo, mat);
+    }
+    this.disposables.push(poolTex);
   }
 
   private buildBirds(b: NonNullable<SceneryDef['birds']>): void {

@@ -20,6 +20,8 @@ export interface CompiledLevel {
   geom: GeomBuilder;
   world: World;
   movers: CompiledMover[];
+  /** Street-lamp bases (ground points), placed here so the posts are also colliders. */
+  lamps: number[][];
   /** Track frames for decoration (render side). */
   trackFrames: { p: number[]; T: number[]; U: number[]; R: number[]; w: number }[][];
 }
@@ -68,6 +70,20 @@ export function compileLevel(def: LevelDef): CompiledLevel {
       case 'prop': break; // render-side
     }
   }
+  // Decoration you could otherwise roll through gets hidden colliders: tree trunks, rock props,
+  // lamp posts. (Ferns and grass stay soft.)
+  const post = (x: number, y: number, z: number, r: number, h: number) => {
+    for (let k = 0; k < 4; k++) roundedBox(ctx, [x, y + h / 2, z], [r * 2 * 0.924, h, r * 2 * 0.383 * 2.4], [0, k * 45, 0], '__collision', 'default', 0.001, true);
+  };
+  const sc = def.theme.scenery;
+  for (const t of sc?.trees ?? []) post(t.pos[0], t.pos[1], t.pos[2], 0.07 * t.height + 0.04, t.height * 0.7);
+  for (const p of def.pieces) {
+    if (p.kind !== 'prop' || p.model.startsWith('fern')) continue;
+    const s = typeof p.scale === 'number' ? p.scale : (p.scale?.[0] ?? 1);
+    post(p.pos[0], p.pos[1], p.pos[2], 0.42 * s, 0.55 * s);
+  }
+  const lamps = sc?.lamps ? placeLamps(def, g, sc.lamps) : [];
+  for (const l of lamps) post(l[0], l[1], l[2], 0.09, 3.2);
   // bumpers: static cylinders (lathe-free: octagonal prism via rotated boxes) with bumper surface
   for (const b of def.bumpers ?? []) {
     for (let k = 0; k < 4; k++) {
@@ -95,7 +111,7 @@ export function compileLevel(def: LevelDef): CompiledLevel {
     world.addMover(cm.def);
     movers.push(cm);
   }
-  return { def, mats, geom: g, world, movers, trackFrames };
+  return { def, mats, geom: g, world, movers, trackFrames, lamps };
 }
 
 function compileMover(spec: MoverSpec, mats: MaterialTable): CompiledMover {
@@ -244,4 +260,54 @@ function compileMover(spec: MoverSpec, mats: MaterialTable): CompiledMover {
 
 export function v3(a: Vec3): V3 {
   return new V3(a[0], a[1], a[2]);
+}
+
+/**
+ * Lamp bases beside the autopilot line (alternating sides, `offset` out), dropped onto the course
+ * by ray cast; spots with no ground, or within 2 u of the line, are skipped.
+ */
+function placeLamps(def: LevelDef, g: GeomBuilder, l: { offset: number; every?: number }): number[][] {
+  const wps = def.autopilot ?? [];
+  const every = l.every ?? 2;
+  const out: number[][] = [];
+  const segDist = (x: number, z: number) => {
+    let best = Infinity;
+    for (let k = 0; k + 1 < wps.length; k++) {
+      const a = wps[k].p, b = wps[k + 1].p, dx = b[0] - a[0], dz = b[2] - a[2];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+      best = Math.min(best, Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z));
+    }
+    return best;
+  };
+  for (let i = 0; i + 1 < wps.length; i += every) {
+    const a = wps[i].p, b = wps[i + 1].p;
+    let dx = b[0] - a[0], dz = b[2] - a[2];
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-3) continue;
+    dx /= len; dz /= len;
+    const sgn = (i / every) % 2 ? -1 : 1;
+    const x = a[0] - dz * l.offset * sgn, z = a[2] + dx * l.offset * sgn;
+    if (segDist(x, z) < 2) continue;
+    // highest surface within 3 u below the waypoint height
+    let best = -Infinity;
+    for (let t = 0; t < g.triCount; t++) {
+      if (!g.collide[t]) continue;
+      const i9 = t * 9, P = g.pos;
+      const y = rayDownTri(P[i9], P[i9 + 1], P[i9 + 2], P[i9 + 3], P[i9 + 4], P[i9 + 5], P[i9 + 6], P[i9 + 7], P[i9 + 8], x, z);
+      if (y !== null && y <= a[1] + 1 && y >= a[1] - 3 && y > best) best = y;
+    }
+    if (best > -Infinity) out.push([x, best, z]);
+  }
+  return out;
+}
+
+/** Height of a triangle under (x, z), or null (vertical ray, barycentric test). */
+function rayDownTri(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, x: number, z: number): number | null {
+  const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+  if (Math.abs(d) < 1e-9) return null;
+  const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+  const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+  const w = 1 - u - v;
+  if (u < 0 || v < 0 || w < 0) return null;
+  return u * ay + v * by + w * cy;
 }

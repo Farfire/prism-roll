@@ -137,6 +137,7 @@ uniform vec3 uBelow;
 uniform float uCloudsOn;
 uniform float uNight;
 uniform float uAurora;
+uniform float uLimb;
 
 float sk_hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 
@@ -187,6 +188,16 @@ void main() {
     vec3 ac = mix(vec3(0.15, 1.0, 0.55), vec3(0.65, 0.3, 1.0), top);
     col += ac * band * rays * uAurora * (0.6 + 0.4 * sin(a * 1.3 + uTime * 0.03));
   }
+  // planet limb: the curved edge of the world below, with a thin airglow and a warm rim near the sun
+  if (uLimb > 0.0) {
+    // centre tilted ~6° so the limb rides 0–6° above the horizon and visibly curves
+    vec3 pc = normalize(vec3(0.1, -1.0, 0.04));
+    float x = acos(clamp(dot(d, pc), -1.0, 1.0)) - 1.62;
+    float vis = smoothstep(-0.04, 0.0, d.y) * uLimb;
+    // a soft luminous arc (no hard planet edge: the cloud sea already hides the world below)
+    col += vec3(0.30, 0.52, 1.1) * exp(-abs(x) / 0.018) * 0.45 * vis;
+    col += vec3(1.0, 0.5, 0.22) * exp(-abs(x) / 0.008) * pow(max(dot(d, uSunDir), 0.0), 2.0) * 1.2 * vis;
+  }
   // volumetric cloud sea
   if (uCloudsOn > 0.5) {
     vec4 cl = texture2D(uClouds, vUv);
@@ -198,6 +209,7 @@ void main() {
 export interface SkyParams {
   night?: number;
   aurora?: number;
+  limb?: number;
   sky: THREE.Texture;
   hdriRot: number;
   skyK: number;
@@ -280,6 +292,7 @@ export class Sky {
         uCloudsOn: { value: 1 },
         uNight: { value: p.night ?? 0 },
         uAurora: { value: p.aurora ?? 0 },
+        uLimb: { value: p.limb ?? 0 },
       },
       depthTest: false,
       depthWrite: false,

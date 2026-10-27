@@ -152,6 +152,7 @@ export class App {
       },
       changeSetting: (k, v) => this.changeSetting(k, v),
       openGfx: () => { this.resume(); this.toggleGfx(true); },
+      unlockAll: () => { this.save.allLevels = true; void writeSave(this.save); },
       sound: (s) => this.audio.play(s),
     });
   }

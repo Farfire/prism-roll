@@ -338,7 +338,7 @@ export function makePlaque(title: string, text: string, frame: THREE.Material): 
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
   const grd = g.createLinearGradient(0, 0, 0, H);
-  grd.addColorStop(0, '#2b2724'); grd.addColorStop(1, '#171412');
+  grd.addColorStop(0, '#3a332d'); grd.addColorStop(1, '#241f1b');
   g.fillStyle = grd;
   g.fillRect(0, 0, W, H);
   // subtle veins
@@ -370,7 +370,7 @@ export function makePlaque(title: string, text: string, frame: THREE.Material): 
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const grp = new THREE.Group();
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.35 }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.22 }));
   face.position.z = 0.051;
   const slab = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.12, 0.1), frame);
   face.receiveShadow = true;

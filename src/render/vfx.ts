@@ -159,7 +159,7 @@ export class Vfx {
         case 'rain': {
           s.y = cam.y + 6 + R() * 6;
           s.vx = 1.2; s.vy = -24 - R() * 6; s.vz = 0.6;
-          s.life = 0.7; s.size0 = 0.026; s.size1 = 0.026; s.stretch = 0.055;
+          s.life = 0.7; s.size0 = 0.02; s.size1 = 0.02; s.stretch = 0.1;
           s.r = 0.85; s.g = 0.9; s.b = 1.05; s.a = 0.7;
           this.particles.emitGlow(s);
           break;

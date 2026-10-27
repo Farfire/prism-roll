@@ -53,6 +53,8 @@ export interface SaveData {
   levels: Record<string, LevelRecord>;
   skin: string;
   unlockedSkins: string[];
+  /** Every course playable regardless of progress (the player chose to unlock them). */
+  allLevels?: boolean;
 }
 
 export function defaultSave(): SaveData {
@@ -97,6 +99,7 @@ export function migrateSave(raw: unknown): SaveData {
   if (!Array.isArray(d.settings.gfxOff)) d.settings.gfxOff = [];
   else d.settings.gfxOff = d.settings.gfxOff.filter((x) => typeof x === 'string');
   // v3 made Wet Steel the default; saves still on the old default (Cat's-Eye) move to it
+  if (o.allLevels === true) d.allLevels = true;
   if (typeof o.skin === 'string') d.skin = v < 3 && o.skin === 'catseye' ? 'steel' : o.skin;
   if (Array.isArray(o.unlockedSkins)) d.unlockedSkins = [...new Set(['steel', 'catseye', ...o.unlockedSkins.filter((s) => typeof s === 'string')])];
   return d;
@@ -157,7 +160,7 @@ export function updateUnlocks(save: SaveData, levelIds: string[]): string[] {
 /** Levels unlock sequentially: a level is open when the previous one has been finished. */
 export function isUnlocked(save: SaveData, levelIds: string[], id: string): boolean {
   const i = levelIds.indexOf(id);
-  return i <= 0 || save.levels[levelIds[i - 1]]?.best != null;
+  return i <= 0 || !!save.allLevels || save.levels[levelIds[i - 1]]?.best != null;
 }
 
 // ---------------------------------------------------------------------------------------------

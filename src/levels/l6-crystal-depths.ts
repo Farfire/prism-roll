@@ -110,9 +110,9 @@ export const crystalDepths: LevelDef = {
   finish: { pos: [0, -2, -128] },
   gems: [
     [1.2, 0.5, -13],
-    [2.75, 5, -42],
+    [2.5, 5.2, -42],
     [-5.5, 0.5, -88],
-    [-2.4, -0.9, -111],
+    [-2.4, -0.82, -111],
   ],
   checkpoints: [{ pos: [-2, 0, -66], yaw: 0 }],
   pieces,

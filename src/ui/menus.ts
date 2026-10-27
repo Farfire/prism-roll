@@ -98,6 +98,7 @@ export interface MenuHooks {
   setSkin: (id: string) => void;
   changeSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
   openGfx: () => void;
+  unlockAll: () => void;
   sound: (s: 'hover' | 'click' | 'back' | 'medal' | 'record' | 'tick') => void;
 }
 
@@ -234,6 +235,12 @@ export class Menus {
       s.add({ el: card, activate: open ? () => this.h.play(l.id) : undefined });
     });
     const foot = el('div', 'screen-foot', panel);
+    if (this.h.levels.some((l) => !isUnlocked(save, ids, l.id))) {
+      const unlock = el('button', 'btn small', foot, 'Unlock all courses');
+      const doUnlock = () => { this.h.sound('click'); this.h.unlockAll(); this.build('levels'); };
+      unlock.addEventListener('click', doUnlock);
+      s.add({ el: unlock, activate: doUnlock });
+    }
     const back = el('button', 'btn small', foot, 'Back');
     back.addEventListener('click', () => { this.h.sound('back'); this.popTo(); });
   }

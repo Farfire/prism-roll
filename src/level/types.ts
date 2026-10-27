@@ -206,6 +206,8 @@ export interface ThemeDef {
   /** Star field strength (night skies) and aurora strength. */
   night?: number;
   aurora?: number;
+  /** Curved planet horizon below the sky (0–1). */
+  limb?: number;
   scenery?: SceneryDef;
 }
 
@@ -220,6 +222,8 @@ export interface SceneryDef {
   trees?: { pos: Vec3; height: number; lean?: number; seed?: number }[];
   /** Waterfalls spilling off an edge (render-only): lip position, outward direction (deg), width, drop. */
   waterfalls?: { pos: Vec3; yaw: number; width: number; drop: number }[];
+  /** Street lamps along the autopilot line (render-only): lateral offset, every n-th waypoint. */
+  lamps?: { offset: number; every?: number; color?: string };
   /** A flock circling a centre point. */
   birds?: { center: Vec3; radius: number; count: number };
 }

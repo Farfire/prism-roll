@@ -79,7 +79,7 @@ export const rainCity: LevelDef = {
     bloom: 0.8,
     godrays: 0.2,
     night: 0.5,
-    scenery: { mountains: { distance: 1400, depth: 1600, base: -100, height: 360, mat: 'slate', tint: '#3a4050', rotation: 2.4 } },
+    scenery: { lamps: { offset: 2.8, every: 1 }, mountains: { distance: 1400, depth: 1600, base: -100, height: 360, mat: 'slate', tint: '#3a4050', rotation: 2.4 } },
   },
   start: { pos: [0, 20, 3], yaw: 0 },
   finish: { pos: [-88, 6, -77] },
