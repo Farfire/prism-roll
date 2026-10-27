@@ -88,3 +88,16 @@ A fresh-context reviewer looked at all 61 High shots. Verdicts: Golden Causeway 
 - **Floating Gardens**: blossoming trees (curved trunks, branches, crowns of alpha-tested blossom cards with outward normals, cut-out shadows, wind), waterfalls (an animated streaked sheet that dissolves into the clouds) and a circling flock of birds. All render-only, so physics and replays are untouched.
 - **Triplanar mapping** for rock and mossRock removes the zig-zag UV seams on sculpted undersides.
 - Perf, Floating Gardens (the heaviest level now): High 12.0 ms avg (83 fps), Medium 8.8 ms (114 fps).
+
+## 2026-10-27 — Grass (user feedback) and art-director review #4
+**Grass** ("not dense, doesn't react to the ball"): 6-blade curved clumps at about 4.4× the old blade count on High (0.8 foliage), patchy height and tint fields, dark roots. Blades bend away from the marble and flatten around it, with a reach that grows with speed (`shared.uMarble`). Lambert shading, distance fade (24–40 u), and kept off the reflection cube's layer. Under vsync, fullscreen High, Floating Gardens: 73 fps without grass, 68 with.
+**Perf investigation**: the uncapped p95 jump (16 → 30 ms) since the steel ball is a pacing artifact. Average cost is the same for every skin (the glass ball's transmission pass happens to even out the uncapped pipeline). Vsynced, steel and glass measure the same. Vsynced, today's art additions other than grass cost nothing measurable. `tools/perf.mjs` gained `--hide name,…` and `--skin id` for these A/B tests. The marble reflection now re-filters 4×/s.
+**Review #4** (fresh subagent, 62 shots): Golden Causeway passes; Dawn, Canyon and Gardens are "almost"; Cathedral, Crystal, Rain City and Starfall are "no". Fixed:
+- Red Canyon: the new walls were shading the whole course. Now the sun is at 36° along the canyon, the walls are lower (top 20) with the wider side facing the sun, and the course sits in raking light with crisp wall and chute shadows. ✅
+- Cathedral read as an outdoor colonnade: no cloud sea below, dark warm fog (density 0.0045). It's now a dark interior lit through its windows. ✅
+- Rain City crushed to black: exposure 0.72 → 1.05, sky fill 0.32, no cloud sea under the city. ✅ (Open: street lights, signs, skyline cards instead of mountains.)
+- Marble seams read as a beach ball: dark grooves replaced by one faint machined band. ✅
+- Gravity surfaces looked like Tron: light-veined polished stone, dimmer channels, faint cold light in the veins so shaded walls still read. ✅
+- Crystals looked like opaque candy: a fake-translucency shader (dark body, glow at grazing angles, glossy). Partial. ✅
+- Starfall mountains desaturated. ✅
+Open from review #4: cloud-sea blotches and a hard horizon, island slab-on-spike transitions (rock skirts, roots), a planet limb for Starfall, a finish beacon cone, closed pendulum bobs, plaque styling, Rain City streak rain and street lights.

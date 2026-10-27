@@ -19,7 +19,7 @@ export interface MatDef {
   envIntensity?: number;
   /** Strength of large-scale albedo variation. */
   macro?: number;
-  special?: 'boost' | 'gravity' | 'danger' | 'ice' | 'rubber' | 'glow' | 'water' | 'windows';
+  special?: 'boost' | 'gravity' | 'danger' | 'ice' | 'rubber' | 'glow' | 'water' | 'windows' | 'crystal';
   emissive?: string;
   emissiveIntensity?: number;
   transmission?: number;
@@ -42,7 +42,7 @@ export const MATERIALS: Record<string, MatDef> = {
   marble: { tex: 'Marble012', tile: 3.2, color: '#fbf8f2', roughness: 3, roughMin: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08, slabs: 1.5, sideDark: 0.82 },
   marbleGrey: { tex: 'Marble012', tile: 3, color: '#e6e2de', roughness: 3, roughMin: 0.36, clearcoat: 0.25, macro: 0.1, sideDark: 0.85 },
   darkMarble: { tex: 'Marble016', tile: 4, color: '#9a9a9a', roughness: 2, roughMin: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.08, macro: 0.05 },
-  gravity: { tex: 'Marble016', tile: 4, color: '#23252e', roughness: 2, roughMin: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.08, envIntensity: 0.5, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 3.2 },
+  gravity: { tex: 'Marble012', tile: 3, color: '#545866', roughness: 2, roughMin: 0.08, clearcoat: 1, clearcoatRoughness: 0.04, envIntensity: 2.4, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 1.4 },
   redSandstone: { tex: 'red_sandstone_wall', tile: 4, color: '#ffd2b3', roughness: 1, macro: 0.2 },
   sandstone: { tex: 'sandstone_cracks', tile: 5, color: '#ffd9b8', roughness: 1, macro: 0.25 },
   canyonRock: { tex: 'cliff_side', tile: 9, color: '#ffffff', roughness: 1, normalScale: 1.6, macro: 0.3 },
@@ -58,8 +58,8 @@ export const MATERIALS: Record<string, MatDef> = {
   bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },
   boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 1.4, roughMin: 0.12, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
   danger: { tex: 'Marble016', tile: 3, color: '#2a2422', roughness: 2, roughMin: 0.22, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 5 },
-  amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.6, roughMin: 0.03, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#7440ff', emissiveIntensity: 1.6, macro: 0.1 },
-  quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#5ad2ff', emissiveIntensity: 0.9, macro: 0.08 },
+  amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.4, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.03, envIntensity: 1.6, special: 'crystal', emissive: '#7a48ff', emissiveIntensity: 2.4, macro: 0.1 },
+  quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.4, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.03, envIntensity: 1.6, special: 'crystal', emissive: '#5ad2ff', emissiveIntensity: 1.8, macro: 0.08 },
   windows: { tex: 'slate_floor', tile: 6, color: '#55565c', roughness: 0.9, macro: 0.2, special: 'windows', emissive: '#ffb36a', emissiveIntensity: 2.0, noShadow: true },
   wetSteel: { tex: 'Metal048A', tile: 2, color: '#3e434c', metalness: 1, roughness: 0.6, roughMin: 0.02, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
   roseGlass: { tile: 1, color: '#ffb48a', emissive: '#ff9a5c', emissiveIntensity: 2.6, roughness: 0.3, special: 'glow', noShadow: true },
@@ -183,12 +183,24 @@ ${special === 'rubber' ? `
     float flow = pow(0.5 + 0.5 * sin(vPrUv.y * 0.9 - uTime * 2.4 + floor(vPrUv.x * 0.45) * 1.7), 8.0);
     totalEmissiveRadiance *= line * (0.18 + flow * 1.8);
     diffuseColor.rgb *= 1.0 - line * 0.5;
+    // faint cold light caught in the stone's veins, so shaded walls still read as polished stone
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(0.35, 0.5, 0.75) * 0.4;
   }`);
     } else if (special === 'danger') {
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   {
     float stripe = smoothstep(0.45, 0.5, abs(fract((vPrWorld.x + vPrWorld.z) * 0.6 + uTime * 0.3) - 0.5));
     totalEmissiveRadiance *= (0.012 + 0.988 * stripe) * (0.8 + 0.2 * sin(uTime * 4.0));
+  }`);
+    } else if (special === 'crystal') {
+      // fake translucency: a dark body whose inner light shows through at grazing angles and in
+      // the depths of the facets (no transmission pass; dozens of crystals stay cheap)
+      frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    float fr = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.2);
+    float core = 0.5 + 0.5 * sin(vPrWorld.y * 3.1 + vPrWorld.x * 1.7 + uTime * 0.6);
+    diffuseColor.rgb *= 0.12;
+    totalEmissiveRadiance *= 0.05 + fr * 2.6 + core * 0.08;
   }`);
     } else if (special === 'windows') {
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

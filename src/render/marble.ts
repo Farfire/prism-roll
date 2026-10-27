@@ -72,7 +72,7 @@ function veinTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Wet machined steel: colour map with engraved grooves (so rolling reads on a mirror ball) and a
+ * Wet machined steel: colour map with lathe lines and one faint machined band (so rolling reads on a mirror ball) and a
  * clearcoat normal map of beaded water droplets. Equirectangular, matching SphereGeometry UVs.
  */
 function steelTextures(): { map: THREE.CanvasTexture; rough: THREE.CanvasTexture; drops: THREE.CanvasTexture } {
@@ -95,8 +95,8 @@ function steelTextures(): { map: THREE.CanvasTexture; rough: THREE.CanvasTexture
     g.fillStyle = col;
     if (horiz) g.fillRect(0, at - w / 2, W, w); else { g.fillRect(at - w / 2, 0, w, H); g.fillRect(at + W / 2 - w / 2, 0, w, H); }
   };
-  for (const y of [H * 0.32, H * 0.68]) { groove(gm, '#3a3d42', true, y, 3); groove(gr, 'rgb(200,200,200)', true, y, 3); }
-  groove(gm, '#3a3d42', false, W * 0.25, 3); groove(gr, 'rgb(200,200,200)', false, W * 0.25, 3);
+  // one faint machined line (not a dark seam): enough to read the roll without a beach-ball look
+  groove(gm, '#b9bec6', true, H * 0.5, 2); groove(gr, 'rgb(120,120,120)', true, H * 0.5, 2);
   // droplets: hemispherical bumps encoded as a tangent-space normal map
   const cd = mk(), gd = cd.getContext('2d')!;
   const img = gd.createImageData(W, H);
