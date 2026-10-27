@@ -1,6 +1,7 @@
 // Electron main process: hardened window, native fullscreen, app menu, save files in userData.
 import { app, BrowserWindow, Menu, ipcMain, shell, session } from 'electron';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
 
 const isTest = process.env.PRISM_TEST === '1';
@@ -11,6 +12,8 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 if (process.env.PRISM_UNCAPPED === '1') app.commandLine.appendSwitch('disable-frame-rate-limit');
 
+// automated runs never touch the player's real save
+if (isTest) app.setPath('userData', join(tmpdir(), 'prism-roll-test'));
 const savePath = () => join(app.getPath('userData'), 'save.json');
 
 function createWindow(): BrowserWindow {

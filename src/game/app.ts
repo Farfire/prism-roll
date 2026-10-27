@@ -9,6 +9,13 @@ import { LEVELS, levelById } from '../levels';
 import type { QualityName } from '../render/quality';
 import { PHYS, SURFACE_IDS } from '../physics/constants';
 import { decodeReplay, encodeReplay, type Replay } from './replay';
+import { Menus, type NavAction } from '../ui/menus';
+import {
+  loadSave, writeSave, defaultSave, medalFor, recordFinish, updateUnlocks, host, type SaveData, type Settings,
+} from './save';
+import { SKINS, type SkinId } from '../render/marble';
+
+export type Mode = 'menu' | 'play' | 'paused' | 'finish' | 'loading';
 
 export class App {
   readonly root: HTMLElement;
@@ -31,6 +38,14 @@ export class App {
   /** For automation: fixed dt per frame instead of wall-clock (0 = real time). */
   fixedDt = 0;
   lastFinish: { time: number; replay: Replay } | null = null;
+  save: SaveData = defaultSave();
+  menus!: Menus;
+  mode: Mode = 'loading';
+  /** Launched with ?level=…: straight into play (automation), no menu or intro. */
+  private direct = false;
+  private lastRender = 0;
+  private ignorePauseUntil = 0;
+  private finishTimer = 0;
   readonly events: { type: string; data: Record<string, unknown> }[] = [];
 
   constructor(root: HTMLElement) {
@@ -42,20 +57,238 @@ export class App {
 
   async boot(): Promise<void> {
     const params = new URLSearchParams(location.search);
-    const quality = (params.get('quality') as QualityName) || 'high';
+    this.save = await loadSave();
+    const quality = (params.get('quality') as QualityName) || this.save.settings.quality;
     this.engine = new Engine({ canvas: this.canvas, quality });
     this.input = new Input(this.canvas);
     this.hud = new Hud(this.root);
     this.buildLoading();
+    this.buildMenus();
+    this.applySettings();
+    if (this.save.settings.fullscreen) void host()?.toggleFullscreen(true);
+    // auto-pause on focus loss or when the pointer lock is dropped (Esc while locked)
+    window.addEventListener('blur', () => this.autoPause());
+    document.addEventListener('pointerlockchange', () => {
+      if (!document.pointerLockElement && this.mode === 'play' && !this.direct) {
+        this.autoPause();
+        this.ignorePauseUntil = performance.now() + 250;
+      }
+    });
     const resize = () => this.engine.resize(window.innerWidth, window.innerHeight);
     window.addEventListener('resize', resize);
     resize();
     this.input.listeners.push((a) => this.onAction(a));
     await document.fonts.ready;
-    const levelId = params.get('level') ?? 'golden-causeway';
-    await this.loadLevel(levelId);
+    const levelId = params.get('level');
+    this.direct = !!levelId;
+    if (levelId) {
+      await this.loadLevel(levelId);
+      this.mode = 'play';
+      this.startPlaying(false);
+    } else {
+      await this.loadLevel(this.lastPlayedLevel());
+      this.toMenu();
+    }
     this.last = performance.now();
     requestAnimationFrame(this.loop);
+  }
+
+  private lastPlayedLevel(): string {
+    const ids = LEVELS.map((l) => l.id);
+    return LEVELS.find((l) => this.save.levels[l.id]?.best == null)?.id ?? ids[0];
+  }
+
+  private buildMenus(): void {
+    this.menus = new Menus(this.root, {
+      levels: LEVELS,
+      save: () => this.save,
+      play: (id) => void this.playLevel(id),
+      resume: () => this.resume(),
+      restart: () => { this.menus.hide(); this.play?.restart(); this.startPlaying(false); },
+      quitToMenu: () => this.toMenu(),
+      quitApp: () => { const h = host(); if (h) void h.quit(); else window.close(); },
+      watchReplay: () => this.watchReplay(),
+      nextLevel: () => {
+        const i = LEVELS.findIndex((l) => l.id === this.play?.level.def.id);
+        const n = LEVELS[i + 1];
+        if (n) void this.playLevel(n.id);
+        else this.toMenu();
+      },
+      setSkin: (id) => {
+        this.save.skin = id;
+        void writeSave(this.save);
+        this.applySkin();
+      },
+      changeSetting: (k, v) => this.changeSetting(k, v),
+      sound: () => undefined,
+    });
+  }
+
+  private changeSetting<K extends keyof Settings>(k: K, v: Settings[K]): void {
+    this.save.settings[k] = v;
+    void writeSave(this.save);
+    if (k === 'quality') {
+      // the render pipeline is rebuilt from scratch with the new preset
+      void writeSave(this.save).then(() => location.reload());
+      return;
+    }
+    if (k === 'fullscreen') void host()?.toggleFullscreen(v as boolean);
+    this.applySettings();
+  }
+
+  applySettings(): void {
+    const st = this.save.settings;
+    this.input.settings.mouseSensitivity = st.mouseSensitivity;
+    this.input.settings.stickSensitivity = st.stickSensitivity;
+    this.input.settings.invertY = st.invertY;
+    this.engine.cam.settings.fov = st.fov;
+    this.engine.cam.settings.autoFollow = st.autoFollow;
+    this.engine.cam.settings.shake = st.cameraShake;
+    if (this.engine.resScale !== st.resScale) {
+      this.engine.resScale = st.resScale;
+      this.engine.resize(window.innerWidth, window.innerHeight);
+    }
+    this.showFps = st.showFps;
+    this.hud.fps.classList.toggle('hidden', !this.debugOn && !this.showFps);
+    if (this.play) {
+      this.play.autoRepeatJump = st.autoRepeatJump;
+      this.play.session.marble.autoRepeatJump = st.autoRepeatJump;
+    }
+  }
+
+  private applySkin(): void {
+    const p = this.play;
+    if (!p) return;
+    const id = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'catseye') as SkinId;
+    p.skin = id;
+    p.marble.setSkin(id);
+    p.marble.setCausticColor(new THREE.Color(SKINS.find((s) => s.id === id)?.color ?? '#ffb14a'));
+    p.marble.updateCube(this.engine.renderer, this.engine.scene, true);
+  }
+
+  /** Main menu over the slowly orbiting level. */
+  toMenu(): void {
+    const p = this.play;
+    window.clearTimeout(this.finishTimer);
+    this.mode = 'menu';
+    if (p) {
+      p.playback = null;
+      p.paused = false;
+      p.intro = -1;
+      p.freezeSim = false;
+      p.restart();
+      p.menuOrbit = true;
+    }
+    this.hud.show(false);
+    this.input.wantLock = false;
+    this.input.releaseLock();
+    document.body.classList.remove('playing');
+    this.menus.show('main');
+  }
+
+  async playLevel(id: string): Promise<void> {
+    this.menus.hide();
+    if (!this.play || this.play.level.def.id !== id) {
+      this.mode = 'loading';
+      await this.loadLevel(id);
+    }
+    this.startPlaying(true);
+  }
+
+  /** Begin a run: ghost, intro flyover (from menus) and countdown. */
+  private startPlaying(intro: boolean): void {
+    const p = this.play;
+    if (!p) return;
+    window.clearTimeout(this.finishTimer);
+    this.mode = 'play';
+    p.menuOrbit = false;
+    p.paused = false;
+    p.playback = null;
+    const rec = this.save.levels[p.level.def.id];
+    p.setGhost(this.save.settings.ghost && rec?.replay && !this.direct ? safeDecode(rec.replay) : null);
+    p.restart();
+    if (intro && !this.direct) p.startIntro();
+    this.hud.show(true);
+    this.hud.setReplay(false);
+    this.input.clearPressed();
+    this.input.wantLock = !this.direct;
+    if (!this.direct) this.input.requestLock();
+    document.body.classList.add('playing');
+  }
+
+  private autoPause(): void {
+    if (this.mode === 'play' && !this.direct && this.play && this.play.intro < 0) this.pause();
+  }
+
+  pause(): void {
+    const p = this.play;
+    if (!p || this.mode !== 'play') return;
+    p.paused = true;
+    this.mode = 'paused';
+    this.input.releaseLock();
+    document.body.classList.remove('playing');
+    this.menus.show('pause');
+  }
+
+  resume(): void {
+    const p = this.play;
+    if (!p) return;
+    this.menus.hide();
+    p.paused = false;
+    this.mode = 'play';
+    this.input.clearPressed();
+    this.input.requestLock();
+    document.body.classList.add('playing');
+  }
+
+  private watchReplay(): void {
+    const p = this.play;
+    const r = this.lastFinish?.replay ?? safeDecode(this.save.levels[p?.level.def.id ?? '']?.replay ?? null);
+    if (!p || !r) return;
+    this.menus.hide();
+    window.clearTimeout(this.finishTimer);
+    this.mode = 'play';
+    p.menuOrbit = false;
+    p.setGhost(null);
+    p.playback = r;
+    p.paused = false;
+    p.restart();
+    this.hud.show(true);
+    this.hud.setReplay(true);
+    this.input.wantLock = false;
+    document.body.classList.remove('playing');
+  }
+
+  private onFinish(time: number, replay: Replay): void {
+    const p = this.play;
+    if (!p) return;
+    const def = p.level.def;
+    const watching = !!p.playback;
+    let record = false, medal = medalFor(time, def.par);
+    const previousBest = this.save.levels[def.id]?.best ?? null;
+    let unlocked: string[] = [];
+    if (!watching) {
+      this.lastFinish = { time, replay };
+      record = recordFinish(this.save, def.id, time, medal, encodeReplay(replay));
+      unlocked = updateUnlocks(this.save, LEVELS.map((l) => l.id)).map((id) => SKINS.find((s) => s.id === id)?.name ?? id);
+      if (!this.direct) void writeSave(this.save);
+    } else {
+      medal = medalFor(time, def.par);
+    }
+    this.hud.big(record && !watching ? 'New Record' : 'Finish', true, 2200);
+    if (this.direct) return;
+    this.finishTimer = window.setTimeout(() => {
+      this.mode = 'finish';
+      this.hud.show(false);
+      this.input.wantLock = false;
+      this.input.releaseLock();
+      document.body.classList.remove('playing');
+      const i = LEVELS.findIndex((l) => l.id === def.id);
+      this.menus.showFinish({
+        level: def, time, medal, record, previousBest, replay: watching, unlocked,
+        hasNext: i >= 0 && i < LEVELS.length - 1,
+      });
+    }, 1500);
   }
 
   private buildLoading(): void {
@@ -88,38 +321,49 @@ export class App {
         this.events.push({ type, data });
         if (this.events.length > 500) this.events.shift();
       },
-      onFinish: (time, replay) => {
-        this.lastFinish = { time, replay };
-        this.hud.big('Finish', true, 2500);
-      },
+      onFinish: (time, replay) => this.onFinish(time, replay),
     });
     document.documentElement.style.setProperty('--accent', def.theme.accent);
     const ac = new THREE.Color(def.theme.accent);
     document.documentElement.style.setProperty('--accent-rgb', `${Math.round(ac.r * 255)}, ${Math.round(ac.g * 255)}, ${Math.round(ac.b * 255)}`);
+    p.skin = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'catseye') as SkinId;
+    p.autoRepeatJump = this.save.settings.autoRepeatJump;
     await p.load(def, (f, l) => this.setLoading(f, l));
     this.play = p;
+    this.lastFinish = null;
     this.loading.classList.add('fade');
-    this.hud.show(true);
-    this.input.wantLock = true;
-    document.body.classList.add('playing');
   }
 
   private onAction(a: string): void {
+    if (this.menus.open) {
+      if (a === 'pause' && this.menus.current === 'pause' && performance.now() > this.ignorePauseUntil) { this.resume(); return; }
+      if (['up', 'down', 'left', 'right', 'confirm', 'back'].includes(a)) this.menus.nav(a as NavAction);
+      return;
+    }
     const p = this.play;
+    if (p && p.intro >= 0 && (a === 'confirm' || a === 'jump' || a === 'pause' || a === 'use')) {
+      p.skipIntro();
+      this.input.clearPressed();
+      return;
+    }
+    if (p && p.playback && this.mode === 'play' && (a === 'pause' || a === 'back')) { this.toMenu(); return; }
     if (a === 'debug') { this.debugOn = !this.debugOn; this.hud.debug.classList.toggle('hidden', !this.debugOn); this.hud.fps.classList.toggle('hidden', !this.debugOn && !this.showFps); }
     if (!p) return;
     if (a === 'slowmo' && this.debugOn) p.timeScale = p.timeScale === 1 ? 0.25 : 1;
     if (a === 'step' && this.debugOn) { p.paused = false; p.singleStep = true; }
     if (a === 'respawn') p.requestRespawn();
-    if (a === 'pause') {
-      p.paused = !p.paused;
-      if (p.paused) this.input.releaseLock(); else this.input.requestLock();
-      this.hud.toast(p.paused ? '<b>Paused</b> — Esc to resume' : 'Resumed', 1200);
+    if (a === 'pause' && performance.now() > this.ignorePauseUntil) {
+      if (this.direct) {
+        p.paused = !p.paused;
+      } else if (this.mode === 'play') this.pause();
     }
   }
 
   private loop = (now: number): void => {
     requestAnimationFrame(this.loop);
+    const cap = this.save.settings.fpsCap;
+    if (cap > 0 && this.fixedDt === 0 && now - this.lastRender < 1000 / cap - 1.5) return;
+    this.lastRender = now;
     let dt = (now - this.last) / 1000;
     this.last = now;
     if (this.fixedDt > 0) dt = this.fixedDt;
@@ -130,13 +374,16 @@ export class App {
     const p = this.play;
     if (p) {
       // hold R for 0.4 s to restart
-      if (this.input.heldFor('restart') > 0.4) {
+      if (this.input.heldFor('restart') > 0.4 && this.mode === 'play' && !p.playback && p.intro < 0) {
         this.input.heldSince.delete('restart');
+        window.clearTimeout(this.finishTimer);
         p.restart();
       }
       const t0 = performance.now();
       p.frame(dt);
       this.physicsMs = performance.now() - t0;
+      const m = p.session.marble;
+      this.hud.setSpeed(this.save.settings.showSpeed && this.mode === 'play' ? Math.hypot(m.v.x, m.v.y, m.v.z) : null);
     }
     this.engine.render(dt);
     // reflection cube after the main frame (uses this frame's shadow maps)
@@ -243,4 +490,9 @@ export class App {
       draws: this.engine.renderer.info.render.calls, tris: this.engine.renderer.info.render.triangles,
     };
   }
+}
+
+function safeDecode(s: string | null): Replay | null {
+  if (!s) return null;
+  try { return decodeReplay(s); } catch { return null; }
 }

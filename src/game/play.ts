@@ -15,6 +15,7 @@ import { V3 } from '../physics/vec';
 import type { Input } from '../input/input';
 import type { Hud } from '../ui/hud';
 import { ReplayRecorder, type Replay } from './replay';
+import { Ghost } from './ghost';
 
 export interface PlayHooks {
   onEvent?: (type: string, data: Record<string, unknown>) => void;
@@ -55,6 +56,15 @@ export class Play {
   private lastCountdown = -1;
   private disposed = false;
   respawnFade = 0;
+  ghost: Ghost | null = null;
+  /** Main-menu background: the sim is frozen and the camera slowly orbits the start. */
+  menuOrbit = false;
+  private orbitT = 0;
+  /** Intro flyover through the level's scenic poses (seconds elapsed, or -1 when not running). */
+  intro = -1;
+  private introPoses: { pos: THREE.Vector3; look: THREE.Vector3 }[] = [];
+  private tmpA = new THREE.Vector3();
+  private tmpB = new THREE.Vector3();
 
   constructor(private engine: Engine, private input: Input, private hud: Hud, public hooks: PlayHooks = {}) {}
 
@@ -95,7 +105,34 @@ export class Play {
     onProgress?.(1, 'Ready');
   }
 
+  /** Show (or clear) the personal-best ghost. Takes effect from the next restart. */
+  setGhost(replay: Replay | null): void {
+    if (this.ghost) { this.engine.scene.remove(this.ghost.mesh); this.ghost.dispose(); this.ghost = null; }
+    if (!replay || replay.levelId !== this.level.def.id) return;
+    this.ghost = new Ghost(this.level.def, replay, new THREE.Color(this.level.def.theme.accent));
+    this.engine.scene.add(this.ghost.mesh);
+  }
+
+  /** Start the intro flyover (skippable); the countdown starts when it ends. */
+  startIntro(): void {
+    const shots = (this.level.def.shots ?? []).filter((s) => s.name !== 'marble' && s.name !== 'start');
+    if (!shots.length) { this.intro = -1; return; }
+    this.introPoses = shots.slice(0, 3).map((s) => ({ pos: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look) }));
+    this.intro = 0;
+    this.freezeSim = true;
+    this.hud.show(false);
+  }
+
+  skipIntro(): void {
+    if (this.intro < 0) return;
+    this.intro = -1;
+    this.freezeSim = false;
+    this.restart();
+    this.hud.show(true);
+  }
+
   restart(skipCountdown = false): void {
+    this.ghost?.reset();
     this.session = new GameSession(this.level, { skipCountdown });
     this.session.marble.autoRepeatJump = this.autoRepeatJump;
     this.recorder.reset(this.level.def.id);
@@ -154,6 +191,7 @@ export class Play {
       this.prevQ.copy(this.curQ);
       if (!this.playback) this.recorder.push(gi);
       s.step(gi);
+      this.ghost?.step();
       const m = s.marble;
       this.curP.set(m.p.x, m.p.y, m.p.z);
       this.curQ.set(m.q.x, m.q.y, m.q.z, m.q.w);
@@ -169,19 +207,30 @@ export class Play {
       // keep edge-triggered presses from leaking into a later frame
       this.input.pressed('jump');
     }
+    if (this.playback && ticks > 0) {
+      // watching a replay: the camera follows the recorded camera heading
+      const g = this.gi;
+      if (g.camX !== 0 || g.camZ !== 0) e.cam.yaw = Math.atan2(-g.camX, -g.camZ);
+    }
     const a = this.stepper.alpha;
     this.renderP.lerpVectors(this.prevP, this.curP, a);
     this.renderQ.slerpQuaternions(this.prevQ, this.curQ, a);
     this.view.syncMovers(a);
+    this.ghost?.update(a);
 
     const m = s.marble;
     this.vel.set(m.v.x, m.v.y, m.v.z);
     this.grav.set(m.g.x, m.g.y, m.g.z);
-    if (!this.paused) {
-      const [lx, ly] = this.input.look(dt);
-      e.cam.rotate(lx, ly);
+    if (this.menuOrbit || this.intro >= 0) {
+      this.input.look(dt); // drain mouse deltas
+      this.scriptedCamera(dt);
+    } else {
+      if (!this.paused) {
+        const [lx, ly] = this.input.look(dt);
+        e.cam.rotate(lx, ly);
+      }
+      e.cam.update(dt, this.renderP, this.vel, this.grav, this.level.world);
     }
-    e.cam.update(dt, this.renderP, this.vel, this.grav, this.level.world);
 
     // ground probe for contact shadow / caustic
     this.groundRayO.set(this.renderP.x, this.renderP.y, this.renderP.z);
@@ -203,11 +252,41 @@ export class Play {
     this.hud.setTime(s.time, frozen);
     this.hud.setGems(s.gemCount, s.gems.length);
     this.hud.setPower(s.slot, s.tick < s.featherUntil || frozen, this.input.lastDevice === 'pad');
-    if (s.state === 'countdown') {
+    if (s.state === 'countdown' && this.intro < 0 && !this.menuOrbit) {
       const c = s.tick < Math.round(COUNTDOWN_TICKS / 2) ? 0 : 1;
       if (c !== this.lastCountdown) { this.lastCountdown = c; this.hud.big(c === 0 ? 'Ready' : 'Set', false, 1100); }
     }
     void FEATHER_TICKS; void FREEZE_TICKS;
+  }
+
+  /** Menu orbit and intro flyover cameras. */
+  private scriptedCamera(dt: number): void {
+    const cam = this.engine.cam.camera;
+    cam.up.set(0, 1, 0);
+    if (this.menuOrbit) {
+      this.orbitT += dt;
+      const st = this.level.def.start;
+      const a = (-st.yaw * Math.PI) / 180 + Math.PI + 0.9 + Math.sin(this.orbitT * 0.05) * 0.85;
+      const r = 6.5 + Math.sin(this.orbitT * 0.11) * 0.8;
+      cam.position.set(st.pos[0] + Math.sin(a) * r, st.pos[1] + 2.1 + Math.sin(this.orbitT * 0.08) * 0.4, st.pos[2] + Math.cos(a) * r);
+      cam.lookAt(st.pos[0], st.pos[1] + 0.9, st.pos[2] - 0.5);
+    } else {
+      // fly through the scenic poses, 2.4 s each, eased; ends behind the marble
+      this.intro += dt;
+      const per = 2.4;
+      const n = this.introPoses.length;
+      const k = Math.min(n - 1e-4, this.intro / per);
+      const i = Math.floor(k), f = k - i;
+      const e = f * f * (3 - 2 * f);
+      const p0 = this.introPoses[i];
+      // drift slowly along each pose's view direction for a dolly feel
+      this.tmpA.subVectors(p0.look, p0.pos).normalize().multiplyScalar(e * 3);
+      cam.position.copy(p0.pos).add(this.tmpA);
+      this.tmpB.copy(p0.look).add(this.tmpA);
+      cam.lookAt(this.tmpB);
+      if (this.intro >= per * n) this.skipIntro();
+    }
+    if (Math.abs(cam.fov - 55) > 0.01) { cam.fov = 55; cam.updateProjectionMatrix(); }
   }
 
   private handleEvents(): void {
@@ -256,6 +335,7 @@ export class Play {
     this.disposed = true;
     const e = this.engine;
     e.scene.remove(this.view.group, this.items.group, this.marble.group, this.marble.shadow, this.marble.caustic, ...this.extra);
+    this.setGhost(null);
     this.view.dispose();
     this.items.dispose();
     this.marble.dispose();

@@ -38,6 +38,7 @@ export class Hud {
   private center: HTMLDivElement;
   private toastEl: HTMLDivElement;
   private hint: HTMLDivElement;
+  private replayTag: HTMLDivElement;
   readonly fps: HTMLDivElement;
   readonly debug: HTMLDivElement;
   private lastTime = '';
@@ -58,6 +59,7 @@ export class Hud {
     this.center = el('div', 'hud-center', this.root);
     this.toastEl = el('div', 'toast glass', this.root);
     this.hint = el('div', 'hud-hint', this.root);
+    this.replayTag = el('div', 'hud-replay glass hidden', this.root, '<i></i>Replay<span>Esc to exit</span>');
     this.fps = el('div', 'glass hidden', parent);
     this.fps.id = 'fps';
     this.debug = el('div', 'glass hidden', parent);
@@ -119,6 +121,10 @@ export class Hud {
     this.toastEl.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
+  }
+
+  setReplay(on: boolean): void {
+    this.replayTag.classList.toggle('hidden', !on);
   }
 
   setHint(text: string): void {
