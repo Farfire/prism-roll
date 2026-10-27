@@ -96,7 +96,7 @@ export const redCanyon: LevelDef = {
     [47, -3.3, -60.5],
     [76, -4.8, -57.5],
   ],
-  checkpoints: [{ pos: [30, -3.8, -60.5], yaw: -90 }],
+  checkpoints: [{ pos: [30, -3.8, -60.5], yaw: 90 }],
   movers,
   pieces,
   signs: [{ pos: [3.4, 0, -1.4], yaw: -18, title: 'Boost', text: 'Brass chevrons fling you forward' }],

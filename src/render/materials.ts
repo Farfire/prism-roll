@@ -19,7 +19,7 @@ export interface MatDef {
   envIntensity?: number;
   /** Strength of large-scale albedo variation. */
   macro?: number;
-  special?: 'boost' | 'gravity' | 'danger' | 'ice' | 'rubber' | 'glow' | 'water';
+  special?: 'boost' | 'gravity' | 'danger' | 'ice' | 'rubber' | 'glow' | 'water' | 'windows';
   emissive?: string;
   emissiveIntensity?: number;
   transmission?: number;
@@ -58,6 +58,8 @@ export const MATERIALS: Record<string, MatDef> = {
   danger: { tex: 'Marble016', tile: 3, color: '#3a3330', roughness: 2, roughMin: 0.3, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 6 },
   amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.6, roughMin: 0.03, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#7440ff', emissiveIntensity: 1.6, macro: 0.1 },
   quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#5ad2ff', emissiveIntensity: 0.9, macro: 0.08 },
+  windows: { tex: 'slate_floor', tile: 6, color: '#55565c', roughness: 0.9, macro: 0.2, special: 'windows', emissive: '#ffb36a', emissiveIntensity: 2.0, noShadow: true },
+  wetSteel: { tex: 'Metal048A', tile: 2, color: '#7a8088', metalness: 1, roughness: 1.2, roughMin: 0.04, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
   glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
 };
 
@@ -153,6 +155,22 @@ ${special === 'rubber' ? `
   {
     float stripe = smoothstep(0.45, 0.5, abs(fract((vPrWorld.x + vPrWorld.z) * 0.6 + uTime * 0.3) - 0.5));
     totalEmissiveRadiance *= (0.35 + 0.65 * stripe) * (0.8 + 0.2 * sin(uTime * 4.0));
+  }`);
+    } else if (special === 'windows') {
+      frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    // lit office windows on vertical facades: a world-space lattice, some cells lit warm or cool
+    vec3 wn = normalize(cross(dFdx(vPrWorld), dFdy(vPrWorld)));
+    float vertical = 1.0 - smoothstep(0.3, 0.6, abs(wn.y));
+    vec2 q = vec2(vPrWorld.x + vPrWorld.z, vPrWorld.y) / vec2(1.1, 1.7);
+    vec2 cell = floor(q), f = fract(q);
+    float pane = step(0.3, f.x) * step(f.x, 0.7) * step(0.32, f.y) * step(f.y, 0.78);
+    float h = pr_hash(cell + 3.1);
+    float lit = step(0.62, h) * (0.25 + 0.75 * pr_hash(cell + 9.7) * pr_hash(cell + 4.2));
+    float flick = 0.9 + 0.1 * sin(uTime * (0.5 + h * 2.0) + h * 40.0);
+    vec3 tint = mix(vec3(1.0), vec3(0.55, 0.75, 1.25), step(0.9, h));
+    diffuseColor.rgb *= mix(1.0, 0.35, pane * vertical);
+    totalEmissiveRadiance *= pane * vertical * lit * flick * tint;
   }`);
     } else if (special === 'water') {
       // wet stone: puddle mask lowers roughness and darkens albedo
