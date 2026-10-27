@@ -62,8 +62,8 @@ try {
   check('golden replay finishes in the renderer', s4.state === 'finished' && s4.gems === s4.totalGems, `state=${s4.state} gems=${s4.gems}/${s4.totalGems} t=${Number(s4.time).toFixed(2)}`);
   await page.evaluate(() => { window.__prism.fixedDt = 0; });
 
-  // §12.5 manual-style checks
-  await page.evaluate(() => window.__prism.play.restart(true));
+  // §12.5 manual-style checks (back to live input after the replay)
+  await page.evaluate(() => { window.__prism.play.playback = null; window.__prism.play.restart(true); });
   await frames(page, 10);
   // window resize: the canvas follows and keeps rendering
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 640));

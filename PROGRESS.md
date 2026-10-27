@@ -13,10 +13,24 @@ Resuming? Read this file, run `git log --oneline | head -20`, run `npm run test:
 - ⏳ 7. QA + polish: art-director review #2 and polish pass 1 done (QA_LOG). Per-level fuzz (10,000 s each) passes. The soak tool found leaks; they are fixed except 2 textures per level load. Remaining: polish passes 2–3, the perf table, a full 15-minute soak, and manual-style checks.
 
 ## Now
-Phase 7 (QA and polish). Every level is playable from the menus. The latest packaged build is v0.4.0 (3 levels); build and release v0.5.0 with all 8.
+Phase 7 (QA and polish). v0.5.0 is released with all 8 levels; the packaged E2E passes 23/23.
+
+## Perf (2026-10-27, visible fullscreen 1512×982 pt @2x, uncapped, each level's golden replay)
+| Level | High avg ms (fps) | High p95 / p99 | Medium avg ms (fps) | Medium p95 / p99 | Draws (High) | Tris (High) |
+|---|---|---|---|---|---|---|
+| dawn-atelier | 13.39 (75) | 15.50 / 31.10 | 10.17 (98) | 12.10 / 27.90 | 257 | 918k |
+| golden-causeway | 12.66 (79) | 16.40 / 31.00 | 9.57 (105) | 11.80 / 26.70 | 247 | 1634k |
+| red-canyon | 13.44 (74) | 16.30 / 31.60 | 10.23 (98) | 12.60 / 28.00 | 188 | 486k |
+| floating-gardens | 13.20 (76) | 16.20 / 31.10 | 9.96 (100) | 12.70 / 27.50 | 293 | 1710k |
+| clockwork-cathedral | 14.35 (70) | 19.50 / 32.00 | 11.05 (91) | 13.80 / 29.20 | 347 | 1625k |
+| crystal-depths | 13.24 (76) | 15.70 / 31.80 | 10.85 (92) | 16.00 / 29.80 | 231 | 588k |
+| rain-city | 13.49 (74) | 16.20 / 31.50 | 10.22 (98) | 12.80 / 28.10 | 197 | 602k |
+| starfall | 12.94 (77) | 24.50 / 31.90 | 9.84 (102) | 18.40 / 29.20 | 261 | 712k |
+
+Every level hits the same p99 of about 30 ms, independent of triangle count (305k–1.7M) and quality preset. That points to a frame-pacing artifact in the presentation path (an occasional missed vsync on the ProMotion display) rather than per-scene work. It is still unexplained (see QA_LOG). Averages meet High ≥ 60 fps; Medium averages 91–105 fps (target ≥ 100).
 
 ## Next steps
-1. Build `npm run build:mac`, run `node tools/e2e.mjs` (17 checks), then tag and release v0.5.0 (all 8 levels).
+1. ✅ v0.5.0 is built and released, with E2E 23/23 (including the §12.5 checks: resize, restart spam, pause mid-air, respawn with a power-up, gamepad hot-plug, focus-loss pause).
 2. Perf: run `node tools/perf.mjs --quality high --uncapped --visible --fullscreen` for all levels and record the table here. The colonnade spike clusters in level 2 are still unexplained (QA_LOG); the High p99 target is < 20 ms.
 3. Art, open items from review #2: a roof and dark interior for Clockwork Cathedral (light only through rose windows); a Starfall sky (indigo gradient, stars, aurora, planet limb); triplanar mapping on spires (stretching); a lit edge chamfer; walnut grain and brass roughness; the marble's rim/Fresnel and inner glow; canyon wall strata in Red Canyon; waterfalls, trees and birds in Floating Gardens.
 4. Run a 15-minute soak (`node tools/soak.mjs --minutes 15`) and track down the remaining 2-texture-per-load leak.
