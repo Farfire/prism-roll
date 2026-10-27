@@ -7,16 +7,16 @@ import type { LevelDef, Piece } from '../level/types';
 
 const pieces: Piece[] = [];
 
-// crystal cluster: a few rotated prisms around a point (render + collision, kept off the path)
+// crystal cluster: pointed prisms leaning out from a point (render + collision, kept off the path)
 const cluster = (x: number, y: number, z: number, n: number, h: number, mat: string, seed: number) => {
   for (let i = 0; i < n; i++) {
     const a = seed * 1.7 + i * 2.39;
-    const r = 0.35 + (i % 3) * 0.3;
-    const hh = h * (0.55 + ((seed * 7 + i * 13) % 10) / 20);
-    const tilt = 12 + ((seed + i * 5) % 4) * 7;
+    const r = i === 0 ? 0 : 0.3 + (i % 3) * 0.28;
+    const hh = h * (i === 0 ? 1.05 : 0.45 + ((seed * 7 + i * 13) % 10) / 18);
+    const tilt = i === 0 ? 6 : 16 + ((seed + i * 5) % 4) * 8;
     pieces.push({
-      kind: 'block', pos: [x + Math.cos(a) * r, y + hh * 0.4, z + Math.sin(a) * r], size: [0.5 + (i % 2) * 0.25, hh, 0.5 + (i % 2) * 0.2],
-      rot: [Math.sin(a) * tilt, (a * 180) / Math.PI, Math.cos(a) * tilt], mat, bevel: 0.12,
+      kind: 'crystal', pos: [x + Math.cos(a) * r, y - 0.15, z + Math.sin(a) * r], height: hh, radius: 0.2 + (i % 3) * 0.08 + hh * 0.05,
+      rot: [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], mat, seed: seed * 10 + i,
     });
   }
 };

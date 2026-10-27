@@ -2,7 +2,7 @@
 // both the renderer and the collision world.
 
 import { GeomBuilder, faceNormal } from './geom';
-import type { TrackPiece, BlockPiece, ColumnPiece, ArchPiece, StairsPiece, SpirePiece, Vec3 } from './types';
+import type { TrackPiece, BlockPiece, ColumnPiece, ArchPiece, StairsPiece, SpirePiece, CrystalPiece, Vec3 } from './types';
 import { surfaceId, type SurfaceKind } from '../physics/constants';
 
 type V = number[];
@@ -508,6 +508,42 @@ export function roundedBox(ctx: BuildCtx, center: V, size: V, rot: V, mat: strin
 
 export function buildBlock(ctx: BuildCtx, b: BlockPiece): void {
   roundedBox(ctx, b.pos as V, b.size as V, (b.rot ?? [0, 0, 0]) as V, b.mat ?? 'stone', b.surface ?? 'default', b.bevel ?? 0.06, true, b.boost as V | undefined, b.topMat);
+}
+
+/**
+ * Natural crystal: a slightly irregular hexagonal prism (the cross-section tapers a little toward
+ * the top) capped by a six-faced point, flat-shaded so every facet catches light on its own.
+ */
+export function buildCrystal(ctx: BuildCtx, c: CrystalPiece): void {
+  const M = eulerMatrix((c.rot ?? [0, 0, 0]) as V);
+  const mi = ctx.mats.index(c.mat ?? 'amethyst');
+  const seed = c.seed ?? 1;
+  const rnd = (k: number) => { const x = Math.sin(seed * 91.7 + k * 47.3) * 43758.5453; return x - Math.floor(x); };
+  const R = c.radius, H = c.height;
+  const body = H * (0.62 + rnd(9) * 0.12); // where the point starts
+  const ring = (y: number, s: number): V[] => {
+    const out: V[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + seed;
+      const r = R * s * (0.82 + rnd(k) * 0.36); // irregular facet widths, like grown crystal
+      out.push(add(c.pos as V, mv(M, [Math.cos(a) * r, y, Math.sin(a) * r])));
+    }
+    return out;
+  };
+  const b0 = ring(-0.2, 1), b1 = ring(body, 0.86);
+  const tip = add(c.pos as V, mv(M, [R * (rnd(7) - 0.5) * 0.25, H, R * (rnd(8) - 0.5) * 0.25]));
+  const g = ctx.g;
+  const opts = { mat: mi, collide: true };
+  const uvq = (p: V, q: V): V[] => { const w = len(sub(p, q)); return [[0, 0], [w, 0]]; };
+  for (let k = 0; k < 6; k++) {
+    const k2 = (k + 1) % 6;
+    const [u0, u1] = uvq(b0[k], b0[k2]);
+    // side facet (outward winding: ring runs counter-clockwise seen from above)
+    g.tri(b0[k], b1[k2], b0[k2], opts, undefined, undefined, undefined, u0, [u1[0], body], u1);
+    g.tri(b0[k], b1[k], b1[k2], opts, undefined, undefined, undefined, u0, [0, body], [u1[0], body]);
+    // termination facet
+    g.tri(b1[k], tip, b1[k2], opts, undefined, undefined, undefined, [0, body], [u1[0] * 0.5, H], [u1[0], body]);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

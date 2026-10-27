@@ -58,8 +58,8 @@ export const MATERIALS: Record<string, MatDef> = {
   bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },
   boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 1.4, roughMin: 0.12, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
   danger: { tex: 'Marble016', tile: 3, color: '#2a2422', roughness: 2, roughMin: 0.22, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 5 },
-  amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.4, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.03, envIntensity: 1.6, special: 'crystal', emissive: '#7a48ff', emissiveIntensity: 2.4, macro: 0.1 },
-  quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.4, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.03, envIntensity: 1.6, special: 'crystal', emissive: '#5ad2ff', emissiveIntensity: 1.8, macro: 0.08 },
+  amethyst: { tex: 'Ice002', tile: 2.5, color: '#9a6cff', roughness: 0.14, roughMin: 0.02, normalScale: 0.12, clearcoat: 1, clearcoatRoughness: 0.02, envIntensity: 0.7, special: 'crystal', emissive: '#7a48ff', emissiveIntensity: 1.1, macro: 0.1 },
+  quartz: { tex: 'Ice002', tile: 2.5, color: '#cfe8ff', roughness: 0.14, roughMin: 0.02, normalScale: 0.12, clearcoat: 1, clearcoatRoughness: 0.02, envIntensity: 0.7, special: 'crystal', emissive: '#5ad2ff', emissiveIntensity: 0.8, macro: 0.08 },
   windows: { tex: 'slate_floor', tile: 6, color: '#55565c', roughness: 0.9, macro: 0.2, special: 'windows', emissive: '#ffb36a', emissiveIntensity: 2.0, noShadow: true },
   wetSteel: { tex: 'Metal048A', tile: 2, color: '#3e434c', metalness: 1, roughness: 0.6, roughMin: 0.02, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
   roseGlass: { tile: 1, color: '#ffb48a', emissive: '#ff9a5c', emissiveIntensity: 2.6, roughness: 0.3, special: 'glow', noShadow: true },
@@ -199,8 +199,11 @@ ${special === 'rubber' ? `
   {
     float fr = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.2);
     float core = 0.5 + 0.5 * sin(vPrWorld.y * 3.1 + vPrWorld.x * 1.7 + uTime * 0.6);
-    diffuseColor.rgb *= 0.12;
-    totalEmissiveRadiance *= 0.05 + fr * 2.6 + core * 0.08;
+    // per-facet variation: flat facets each hold a different depth of light, like cut glass
+    vec3 fn = normalize(cross(dFdx(vPrWorld), dFdy(vPrWorld)));
+    float facet = pr_hash(floor(fn.xz * 4.0 + fn.y * 2.0) + 1.7);
+    diffuseColor.rgb *= 0.05;
+    totalEmissiveRadiance *= 0.05 + facet * facet * facet * 1.6 + fr * fr * fr * 1.0 + core * 0.08;
   }`);
     } else if (special === 'windows') {
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

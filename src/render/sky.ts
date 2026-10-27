@@ -157,6 +157,7 @@ uniform float uCloudsOn;
 uniform float uNight;
 uniform float uAurora;
 uniform float uLimb;
+uniform vec3 uTint;
 
 float sk_hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 
@@ -181,6 +182,8 @@ void main() {
   // below the captured range: fade to the haze colour
   col = mix(col, uBelow, smoothstep(uLatBottom + 6.0, uLatBottom, lat));
   col *= uIntensity;
+  // optional grade toward the zenith (a hazy HDRI made bluer; the horizon keeps its own colour)
+  col *= mix(vec3(1.0), uTint, smoothstep(0.0, 0.45, d.y));
   // analytic sun disk + glow (the HDRI's sun is clipped by the encoding)
   float cs = dot(d, uSunDir);
   float disk = smoothstep(0.99996, 0.99999, cs);
@@ -229,6 +232,7 @@ export interface SkyParams {
   night?: number;
   aurora?: number;
   limb?: number;
+  tint?: THREE.Color;
   sky: THREE.Texture;
   hdriRot: number;
   skyK: number;
@@ -312,6 +316,7 @@ export class Sky {
         uNight: { value: p.night ?? 0 },
         uAurora: { value: p.aurora ?? 0 },
         uLimb: { value: p.limb ?? 0 },
+        uTint: { value: p.tint?.clone() ?? new THREE.Color(1, 1, 1) },
       },
       depthTest: false,
       depthWrite: false,

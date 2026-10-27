@@ -131,3 +131,12 @@ Measured with forced GPU sync, looking down over the cloud sea: clouds cost 2.4 
 - **Cheaper march**: the coarse shape (2 fetches) decides empty space, which is strided at 1.6× with no detail fetch; the light march uses 3 single-fetch samples instead of 4 full density samples (12 → 3 fetches per lit sample). Same settings: 2.4 → 0.9 ms.
 - **The savings went to looks**: a mid-frequency billow octave (cauliflower lumps), a steeper edge ramp (crisp silhouettes), stronger sun extinction with multi-scatter octaves (lit tops, shaded flanks, no black cores), darker bases; resolution 40% High / 28% Medium / 50% Ultra.
 - Net: 2.7 ms on High, about the old cost, with distinct heaped cumulus. Fullscreen play with dynamic resolution: Golden Causeway 74–92 fps, Floating Gardens 85–105 fps.
+
+## 2026-10-28 — Review #5
+62 fresh shots of all eight levels (High, 1280×720, `shots/review5`; after-fix shots in `shots/review5b`). Ranked findings and fixes:
+1. **Crystal Depths crystals read as matte pastel plastic** (rounded boxes, glow saturating every face). New `crystal` piece: an irregular hexagonal prism with a pointed termination, flat-shaded, solid. The shader now lights each facet to its own depth, with a rim glow; base glow lowered (amethyst 2.4 → 1.1, quartz 1.8 → 0.8) so facets range from deep violet to bright. Golden replay re-recorded (18.25 s, unchanged; par kept). ✅
+2. **Red Canyon: grey sky, no canyon floor** (the void under the course was flat haze). New theme `skyTint` grades the sky toward the zenith (blue over the hazy HDRI, also in the IBL). New canyon `floor`: a rippled bed with talus at the wall feet and a darker meandering dry riverbed. ✅
+3. **Floating Gardens: a bird flying past the camera filled the screen** as a flat black polygon. Birds shrink away within 8–20 m of the camera. ✅
+4. **Rain City: purple mountains behind a city.** New scenery `skyline`: 200 distant towers (one merged mesh) with coarse lit-window lattices that sink into the rain haze with distance. The black blob beside the start camera was an unlit metal water tank: moved ahead onto the roof, concrete finish. ✅
+Open: Starfall's near mountain ring reads as flat dark cut-outs; Crystal Depths' sinkhole opening is a flat lavender disc; Cathedral floor too dark.
+Perf (uncapped, full resolution, golden replay, 15 s): Red Canyon 13.21 → 13.29 ms, Rain City 12.53 → 12.37 ms (noise), Crystal Depths 12.48 ms. Headless 120 passed, E2E 29/29.

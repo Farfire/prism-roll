@@ -37,8 +37,9 @@ roof(-88, 8, -52, 16, 12);
 // Roof D: the finish, across a wide street (top 6)
 roof(-88, 6, -74, 16, 14);
 // Rooftop furniture: water tanks and vents (off the racing line)
-for (const [x, y, z] of [[3.6, 20, 4.4], [-47, 10, -56.4], [-93.5, 8, -47.5], [-82.6, 6, -79]] as [number, number, number][]) {
-  pieces.push({ kind: 'column', pos: [x, y, z], height: 2.2, radius: 0.9, mat: 'wetSteel', collide: true, capital: false });
+// (the start roof's tank stands ahead of the start camera, not beside it, where it read as a black blob)
+for (const [x, y, z] of [[-3.6, 20, -2.4], [-47, 10, -56.4], [-93.5, 8, -47.5], [-82.6, 6, -79]] as [number, number, number][]) {
+  pieces.push({ kind: 'column', pos: [x, y, z], height: 2.2, radius: 0.9, mat: 'slate', collide: true, capital: false });
 }
 
 // The city below: lit towers sinking into cloud (render + collision, all well below the course)
@@ -79,7 +80,8 @@ export const rainCity: LevelDef = {
     bloom: 0.8,
     godrays: 0.2,
     night: 0.5,
-    scenery: { lamps: { offset: 2.8, every: 1 }, mountains: { distance: 1400, depth: 1600, base: -100, height: 360, mat: 'slate', tint: '#3a4050', rotation: 2.4 } },
+    // the rest of the city: lit towers out to the haze, instead of mountains
+    scenery: { lamps: { offset: 2.8, every: 1 }, skyline: { center: [-45, 0, -40], inner: 210, outer: 620, count: 200, base: -100, minTop: -20, maxTop: 45 } },
   },
   start: { pos: [0, 20, 3], yaw: 0 },
   finish: { pos: [-88, 6, -77] },

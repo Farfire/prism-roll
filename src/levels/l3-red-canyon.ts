@@ -68,6 +68,7 @@ export const redCanyon: LevelDef = {
   index: 3,
   theme: {
     hdri: 'qwantani_late_afternoon_puresky',
+    skyTint: '#9fc0ff',
     sunAzimuth: 165,
     sunElevation: 36,
     exposure: 1.0,
@@ -87,7 +88,7 @@ export const redCanyon: LevelDef = {
     godrays: 0.8,
     // canyon walls: a close ring of high ridges in red rock
     scenery: {
-      canyon: { path: [[0, 12], [0, -18], [7, -44], [28, -59], [60, -61], [92, -60]], offsets: [17, 37], base: -70, top: 20, mat: 'canyonRock', tint: '#d9926a', seed: 5 },
+      canyon: { path: [[0, 12], [0, -18], [7, -44], [28, -59], [60, -61], [92, -60]], offsets: [17, 37], base: -70, top: 20, mat: 'canyonRock', tint: '#d9926a', seed: 5, floor: { y: -44, mat: 'sandstone', tint: '#c98a62' } },
       mountains: { distance: 120, depth: 420, base: -90, height: 420, mat: 'sandstone', tint: '#b06a50', rotation: 0.4 } },
   },
   start: { pos: [0, 0, 3], yaw: 0 },

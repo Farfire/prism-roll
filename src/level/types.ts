@@ -106,7 +106,19 @@ export interface SpirePiece {
   seed?: number;
 }
 
-export type Piece = TrackPiece | BlockPiece | ColumnPiece | ArchPiece | StairsPiece | PropPiece | SpirePiece;
+/** A natural crystal: a six-sided prism with a pointed termination (solid, flat-shaded facets). */
+export interface CrystalPiece {
+  kind: 'crystal';
+  pos: Vec3; // centre of the base (sunk a little into the ground)
+  height: number;
+  radius: number;
+  /** Euler rotation in degrees (applied Y, then X, then Z) about the base. */
+  rot?: Vec3;
+  mat?: string;
+  seed?: number;
+}
+
+export type Piece = TrackPiece | BlockPiece | ColumnPiece | ArchPiece | StairsPiece | PropPiece | SpirePiece | CrystalPiece;
 
 export type MoverType = 'path' | 'rotate' | 'pendulum' | 'piston' | 'trapdoor' | 'collapse' | 'boulder';
 
@@ -208,6 +220,8 @@ export interface ThemeDef {
   aurora?: number;
   /** Curved planet horizon below the sky (0–1). */
   limb?: number;
+  /** Multiplies the sky toward the zenith (e.g. a bluer sky over a hazy HDRI). */
+  skyTint?: string;
   scenery?: SceneryDef;
 }
 
@@ -217,13 +231,15 @@ export interface SceneryDef {
    * Cliff walls on both sides of a path (render-only, cast shadows): a stratified canyon. `path` is
    * the canyon floor centre line in xz; `offsets` are the distances to the [left, right] walls.
    */
-  canyon?: { path: [number, number][]; offsets: [number, number]; base: number; top: number; mat: string; tint: string; seed?: number };
+  canyon?: { path: [number, number][]; offsets: [number, number]; base: number; top: number; mat: string; tint: string; seed?: number; floor?: { y: number; mat: string; tint: string } };
   /** Blossoming trees (render-only): base position, height, and lean direction in degrees. */
   trees?: { pos: Vec3; height: number; lean?: number; seed?: number }[];
   /** Waterfalls spilling off an edge (render-only): lip position, outward direction (deg), width, drop. */
   waterfalls?: { pos: Vec3; yaw: number; width: number; drop: number }[];
   /** Street lamps along the autopilot line (render-only): lateral offset, every n-th waypoint. */
   lamps?: { offset: number; every?: number; color?: string };
+  /** A distant city of lit towers around a centre point (render-only), instead of mountains. */
+  skyline?: { center: Vec3; inner: number; outer: number; count: number; base: number; minTop: number; maxTop: number; seed?: number };
   /** A flock circling a centre point. */
   birds?: { center: Vec3; radius: number; count: number };
 }

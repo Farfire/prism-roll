@@ -435,6 +435,76 @@ export class LevelView {
     if (sc.waterfalls?.length) this.buildWaterfalls(sc.waterfalls);
     if (sc.birds) this.buildBirds(sc.birds);
     if (sc.lamps) this.buildLamps(sc.lamps);
+    if (sc.skyline) this.buildSkyline(sc.skyline);
+  }
+
+  /**
+   * Distant towers with lit windows. One merged mesh; windows are drawn in the shader from a
+   * per-face metre UV at a coarse scale (distant floors), so they hold up far away without shimmer.
+   */
+  private buildSkyline(k: NonNullable<SceneryDef['skyline']>): void {
+    let seed = k.seed ?? 4242;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const pos: number[] = [], uv: number[] = [], col: number[] = [];
+    const quad = (a: number[], b: number[], c: number[], d: number[], w: number, h: number, shade: number, id: number) => {
+      // a, b bottom; c, d top (counter-clockwise from outside); uv in metres, colour.b = tower id
+      for (const [p, u] of [[a, [0, 0]], [b, [w, 0]], [c, [w, h]], [a, [0, 0]], [c, [w, h]], [d, [0, h]]] as [number[], number[]][]) {
+        pos.push(p[0], p[1], p[2]); uv.push(u[0], u[1]); col.push(shade, shade, id);
+      }
+    };
+    for (let i = 0; i < k.count; i++) {
+      const ang = rnd() * Math.PI * 2, r = k.inner + (k.outer - k.inner) * Math.pow(rnd(), 0.8);
+      const cx = k.center[0] + Math.cos(ang) * r, cz = k.center[2] + Math.sin(ang) * r;
+      const top = k.minTop + (k.maxTop - k.minTop) * Math.pow(rnd(), 1.6);
+      const w = 14 + rnd() * 26, dpt = 14 + rnd() * 26, rot = rnd() * Math.PI;
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      const P = (x: number, y: number, z: number) => [cx + x * cs - z * sn, y, cz + x * sn + z * cs];
+      const hx = w / 2, hz = dpt / 2, h = top - k.base, id = rnd();
+      const c = [P(-hx, k.base, hz), P(hx, k.base, hz), P(hx, k.base, -hz), P(-hx, k.base, -hz)];
+      const t = c.map((p) => [p[0], top, p[2]]);
+      quad(c[0], c[1], t[1], t[0], w, h, 1, id);
+      quad(c[1], c[2], t[2], t[1], dpt, h, 0.8, id);
+      quad(c[2], c[3], t[3], t[2], w, h, 0.7, id);
+      quad(c[3], c[0], t[0], t[3], dpt, h, 0.85, id);
+      // roof
+      for (const p of [t[0], t[1], t[2], t[0], t[2], t[3]]) { pos.push(p[0], p[1], p[2]); uv.push(0, -1); col.push(0.5, 0.5, id); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    const mat = new THREE.MeshBasicMaterial({ color: '#15161c', vertexColors: true });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = shared.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vSkyUv;\nvarying vec2 vSkyId;\nvarying float vSkyDist;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkyUv = uv;\nvSkyId = color.gb;\nvSkyDist = distance((modelMatrix * vec4(transformed, 1.0)).xyz, cameraPosition);');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec2 vSkyUv;\nvarying vec2 vSkyId;\nvarying float vSkyDist;\nfloat sk_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+        .replace('#include <color_fragment>', `
+  {
+    // facade shade (vertex colour r), then a coarse window lattice: 3 m bays, 3.2 m floors
+    diffuseColor.rgb *= vColor.r;
+    if (vSkyUv.y >= 0.0) {
+      vec2 q = vSkyUv / vec2(3.0, 3.2);
+      vec2 cell = floor(q), f = fract(q);
+      float pane = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.75);
+      float h = sk_h(cell + vSkyId.y * 91.0);
+      float lit = step(0.68, h) * (0.3 + 0.7 * sk_h(cell * 1.7 + 3.0));
+      vec3 warm = mix(vec3(1.0, 0.68, 0.36), vec3(0.6, 0.78, 1.0), step(0.9, h));
+      // lights sink into the rain haze with distance; the lowest floors fade into the murk below
+      float haze = exp(-vSkyDist * 0.0035) * smoothstep(40.0, 110.0, vSkyUv.y);
+      diffuseColor.rgb += warm * pane * lit * 0.9 * haze;
+    }
+  }`);
+    };
+    mat.customProgramCacheKey = () => 'pr-skyline';
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'skyline';
+    mesh.layers.set(SCENERY_LAYER);
+    this.group.add(mesh);
+    this.disposables.push(geo, mat);
   }
 
   private buildTrees(trees: NonNullable<SceneryDef['trees']>): void {
@@ -665,7 +735,9 @@ void main() {
     float flap = sin(uTime * 7.0 + aBird.z * 5.0) * 0.5 + 0.15;
     vec3 lp = transformed;
     lp.y += flap * abs(lp.x) * 0.9;
-    transformed = c + right * lp.x * 1.4 + vec3(0.0, 1.0, 0.0) * lp.y * 1.4 + fwd * lp.z * 1.4;
+    // a bird flying through the camera would fill the screen as a flat dark shape: shrink it away
+    lp *= 1.4 * smoothstep(8.0, 20.0, distance(c, cameraPosition));
+    transformed = c + right * lp.x + vec3(0.0, 1.0, 0.0) * lp.y + fwd * lp.z;
   }`);
     };
     mat.customProgramCacheKey = () => 'pr-birds';
@@ -740,6 +812,56 @@ void main() {
       this.group.add(mesh);
       this.disposables.push(geo, mat);
     }
+    if (c.floor) await this.buildCanyonFloor(c, curve, len);
+  }
+
+  /** The canyon bed: a rippled strip between the wall feet, darker along a dry riverbed. */
+  private async buildCanyonFloor(c: NonNullable<SceneryDef['canyon']>, curve: THREE.CatmullRomCurve3, len: number): Promise<void> {
+    const f = c.floor!;
+    const seed = c.seed ?? 3;
+    const cols = Math.ceil(len / 2.5), across = 24;
+    const lo = -c.offsets[0] - 6, hi = c.offsets[1] + 6;
+    const P = new THREE.Vector3(), T = new THREE.Vector3();
+    const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= cols; i++) {
+      const u = i / cols, along = u * len;
+      curve.getPointAt(u, P);
+      curve.getTangentAt(u, T);
+      const nx = -T.z, nz = T.x;
+      // the riverbed meanders a little around the canyon's centre line
+      const mid = (c.offsets[1] - c.offsets[0]) * 0.5 + Math.sin(along * 0.045 + seed) * 6;
+      for (let j = 0; j <= across; j++) {
+        const o = lo + ((hi - lo) * j) / across;
+        const dr = Math.abs(o - mid);
+        const bed = 1 - smoothstep(2.5, 7, dr);
+        // talus rising toward the walls, sand ripples, a shallow cut for the riverbed
+        const wall = Math.min(o - lo, hi - o);
+        const y = f.y + Math.max(0, 9 - wall) * 0.9 + fbm2(along * 0.05 + seed, o * 0.08) * 2.4 - bed * 0.8;
+        pos.push(P.x + nx * o, y, P.z + nz * o);
+        uv.push(along / 6, o / 6);
+        const v = 0.85 - bed * 0.4 + fbm2(along * 0.2, o * 0.2 - seed) * 0.15;
+        col.push(v, v * 0.95, v * 0.92);
+      }
+    }
+    const W = across + 1;
+    for (let i = 0; i < cols; i++) for (let j = 0; j < across; j++) {
+      const a = i * W + j, b = a + 1, cc = a + W, dd = cc + 1;
+      idx.push(a, b, cc, b, dd, cc);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mat = (await this.mats.get(f.mat)).clone();
+    mat.color.set(f.tint);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'canyon-floor';
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    this.disposables.push(geo, mat);
   }
 
   private async buildProps(): Promise<void> {
