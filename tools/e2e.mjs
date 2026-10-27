@@ -185,7 +185,8 @@ try {
   const { app: app4, page: p4 } = await launch({ packaged: !dev, quality: 'low', width: 1280, height: 720 });
   try {
     await p4.waitForFunction(() => window.__prism?.state?.().loaded, null, { timeout: 120000 });
-    await p4.evaluate(() => window.__prism.menus.show('levels', true));
+    // the test save persists across runs: start locked again
+    await p4.evaluate(() => { window.__prism.save.allLevels = false; window.__prism.save.levels = {}; window.__prism.menus.show('levels', true); });
     await frames(p4, 10);
     const lockedBefore = await p4.evaluate(() => document.querySelectorAll('.level-card.locked').length);
     await p4.getByText('Unlock all courses', { exact: true }).click();
