@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // E2E against the packaged app (or the dev build with --dev): clean console, WebGL2, level loads,
 // the marble can be driven with the keyboard, restart and respawn work.
-import { launch, waitLoaded, frames } from './harness.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, waitLoaded, frames, ROOT } from './harness.mjs';
 
 const dev = process.argv.includes('--dev');
 const results = [];
@@ -50,12 +52,51 @@ try {
   const s3 = await page.evaluate(() => window.__prism.state());
   check('falling out respawns', s3.respawns >= 1 && s3.pos[1] > -1, `respawns=${s3.respawns}`);
 
+  // golden replay through the real renderer (4× speed via a fixed frame step)
+  const rep = readFileSync(join(ROOT, 'replays/golden-causeway.json'), 'utf8');
+  await page.evaluate((r) => { window.__prism.fixedDt = 1 / 30; window.__prism.playReplay(r); }, rep);
+  await page.waitForFunction(() => window.__prism.state().state === 'finished', null, { timeout: 90000 }).catch(() => undefined);
+  const s4 = await page.evaluate(() => window.__prism.state());
+  check('golden replay finishes in the renderer', s4.state === 'finished' && s4.gems === s4.totalGems, `state=${s4.state} gems=${s4.gems}/${s4.totalGems} t=${Number(s4.time).toFixed(2)}`);
+  await page.evaluate(() => { window.__prism.fixedDt = 0; });
+
   const bad = logs.filter((l) => l.type === 'error' || l.type === 'pageerror' || l.type === 'warning');
   check('no console errors or warnings', bad.length === 0, bad.slice(0, 3).map((b) => b.text.slice(0, 160)).join(' | '));
 } catch (e) {
   check('e2e run', false, String(e));
 } finally {
   await app.close();
+}
+// Menu flow: boot without a level → main menu → Play → intro → skip → countdown → playing
+{
+  const { app: app2, page: p2, logs: logs2 } = await launch({ packaged: !dev, quality: 'medium', width: 1280, height: 720 });
+  try {
+    await waitLoaded(p2, 180000);
+    await p2.waitForFunction(() => window.__prism.mode === 'menu', null, { timeout: 30000 });
+    const btns = await p2.evaluate(() => [...document.querySelectorAll('.screen-main .btn')].map((b) => b.textContent));
+    check('main menu renders', btns.length === 5, btns.join(', '));
+    await p2.keyboard.press('Enter');
+    await frames(p2, 20);
+    const intro = await p2.evaluate(() => window.__prism.play.intro >= 0);
+    check('Play starts the intro flyover', intro);
+    await p2.keyboard.press('Enter');
+    await p2.waitForFunction(() => window.__prism.state().state === 'playing', null, { timeout: 10000 });
+    check('intro skips into the countdown and GO', true);
+    await p2.evaluate(() => window.__prism.pause());
+    const paused = await p2.evaluate(() => [window.__prism.mode, window.__prism.menus.current]);
+    check('pause menu opens', paused[0] === 'paused' && paused[1] === 'pause', paused.join('/'));
+    await p2.keyboard.press('ArrowDown'); await p2.keyboard.press('ArrowDown'); await p2.keyboard.press('ArrowDown');
+    await p2.keyboard.press('Enter');
+    await frames(p2, 10);
+    const back = await p2.evaluate(() => [window.__prism.mode, window.__prism.menus.current]);
+    check('quit to menu from pause', back[0] === 'menu' && back[1] === 'main', back.join('/'));
+    const bad2 = logs2.filter((l) => l.type === 'error' || l.type === 'pageerror' || l.type === 'warning');
+    check('menu flow: no console errors or warnings', bad2.length === 0, bad2.slice(0, 3).map((b) => b.text.slice(0, 160)).join(' | '));
+  } catch (e) {
+    check('menu flow run', false, String(e));
+  } finally {
+    await app2.close();
+  }
 }
 failed = results.some((r) => !r.ok);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed`);

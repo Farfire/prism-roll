@@ -5,25 +5,27 @@ Resuming? Read this file, run `git log --oneline | head -20`, run `npm run test:
 ## Phases
 - ✅ 0. Scaffold (Vite + TS strict + Vitest + Electron + electron-builder)
 - ✅ 1. Physics core + tests (`src/physics`, `tests/unit`, `tests/sim`)
-- ⏳ 2. Vertical slice (Golden Causeway at full quality) + first `.app` — built, E2E 8/8, perf OK; art-director gate pending
-- ❌ 3. Gameplay loop (gems, timer, finish, checkpoints, power-ups, menus, save, replays, ghosts)
+- ✅ 2. Vertical slice (Golden Causeway at full quality) + first `.app`. The art-director review is addressed (QA_LOG). Open from it: volumetric cloud towers, god rays, life.
+- ✅ 3. Gameplay loop: menus (main/level select/marbles/settings/pause/finish), save v2 with migration, medals, skin unlocks, ghosts, intro flyover, replays. Autopilot plus golden replay for level 2. Packaged E2E 15/15. v0.3.0.
 - ❌ 4. VFX + audio
 - ❌ 5. Remaining 7 levels, autopilot, golden replays
 - ❌ 6. Packaging polish (.dmg, icon, offline check)
 - ❌ 7. QA + polish passes, perf, soak
 
 ## Now
-Phase 2 is nearly done. The Golden Causeway slice renders at full quality. The packaged `.app`/`.dmg` builds and passes E2E 8/8.
-Perf at fullscreen (1512×982 @2x, uncapped): High is 78 fps (p99 16.2 ms) and Medium is 137 fps (p99 9.5 ms).
+Phases 2 and 3 are done (v0.3.0). Next is phase 4 (VFX and audio).
+Perf from the last measurement (phase 2, before the art pass): fullscreen 1512×982 @2x uncapped, High is 78 fps (p99 16.2 ms) and Medium is 137 fps (p99 9.5 ms). Re-measure after phase 4.
 
 ## Next steps
-1. Phase 2 gate: run the art-director subagent review on `shots/high/golden-causeway--*.png` (§13.2), fix its top issues, then rebuild the package, tag v0.2.0 and publish a prerelease.
-2. Phase 3: main menu, level select, pause, finish screen, settings, save data via `window.prismHost`, ghosts, power-up flow.
-3. Phase 4: particles (src/render/particles.ts) and Web Audio (src/audio).
-4. Phase 5: autopilot bot plus golden replays (`replays/<id>.json`, test in tests/sim/replays.test.ts), then the other 7 levels.
-5. App icon (phase 6): render the marble, then `iconutil` into `build/icon.icns` and re-add `mac.icon` to package.json.
+1. Phase 4: build the GPU particle system (`src/render/particles.ts`): rolling dust, landing ring + sparks, jump puff, gem burst, checkpoint pillar, finish confetti, respawn materialize, ambient motes, boost spray. Then Web Audio (`src/audio`): a procedural rolling loop, one-shots, the music sequencer and ambience. Hook up the `sound` callback in `App.buildMenus` (it is a no-op now) and the volume settings, which are already saved.
+2. Phase 5: levels 1 (Dawn Atelier) and 3 (Red Canyon) first (priority list), then 4–8. For each, run `npm run record` to write the golden replay, set par times from it (×1.02/1.15/1.4), write a thumbnail to `public/thumbs/<id>.jpg` (sips from the colonnade-style shot), and add it to `src/levels/index.ts` and `tools/levels.json`.
+3. Open art items: volumetric cloud towers near the course, god rays through the arches, birds, cloud-buried mountain bases, the overview horizon seam.
+4. Phase 6: render the marble into `build/icon.icns` with iconutil, re-add `mac.icon`, write LICENSES.md and README.md.
+5. Motion blur is not implemented. Its toggle is hidden from Settings; the `motionBlur` setting is kept in the save.
 
 ## Tooling
+- `npm run record` re-records golden replays with the autopilot (`PRISM_LEVEL=<id>` for one level). `tests/sim/replays.test.ts` (CI) asserts each one finishes with all gems, bit-identical.
+- `node tools/menu-shots.mjs` captures the menus to shots/menus. `node tools/e2e.mjs [--dev]` now also plays the golden replay in the renderer and walks the menu → intro → pause → menu flow (15 checks).
 - `npm run test:ci` runs the headless tests. `node tools/screenshots.mjs --level <id>` writes shots to shots/high. `node tools/e2e.mjs` runs E2E on the packaged app (`--dev` for dist).
 - `node tools/perf.mjs --quality high --uncapped [--qo key:val]` measures perf. Use `?qo=csm:0,ao:0` style quality overrides and `?gldebug` to locate GL errors.
 
@@ -56,6 +58,14 @@ Perf at fullscreen (1512×982 @2x, uncapped): High is 78 fps (p99 16.2 ms) and M
 - The reflection cube renders one face per frame, round robin.
 - Assets live in `public/assets/` (Vite's public dir). The brief's `assets/` is satisfied by this path, and the manifest is at `public/assets/manifest.json`.
 - Tree models were dropped (200 MB, over GitHub's file limit). Foliage will be procedural.
+
+## Decisions (phase 3)
+- **Quality preset change reloads the page** (the render pipeline is rebuilt from scratch); other settings apply live.
+- **Ghost = lockstep re-simulation** of the best replay on its own compiled copy of the level, so its movers and triggers never interact with the player's.
+- **Test runs use a temp userData** (`PRISM_TEST=1` → `$TMPDIR/prism-roll-test`), so automation never touches the real save.
+- **Launching with `?level=`** (automation) goes straight into play with no menu, intro, ghost or save writes.
+- **Pedestal gaps in level 2 widened to 4-unit-deep pedestals.** The landing bounce (restitution 0.5) made 3-unit pedestals unreasonably hard.
+- v0.2.0 was not tagged separately. v0.3.0 covers phases 2 and 3.
 
 ## Known bugs
 - `manifest.json`: qwantani_dusk_2 and wasteland_clouds have a null skyScale (log of zero in the exposure pass). Fix in fetch-assets before using them.
