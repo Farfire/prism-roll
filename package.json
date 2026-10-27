@@ -1,7 +1,7 @@
 {
   "name": "prism-roll",
   "productName": "PRISM ROLL",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "PRISM ROLL - a cinematic 3D marble time-trial platformer",
   "author": "Fabian",
   "license": "UNLICENSED",
@@ -68,7 +68,8 @@
           ]
         }
       ],
-      "category": "public.app-category.games"
+      "category": "public.app-category.games",
+      "icon": "build/icon.icns"
     },
     "dmg": {
       "title": "PRISM ROLL"

@@ -11,6 +11,8 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
 
 const { app, page, logs } = await launch({ packaged: !dev, level: 'golden-causeway', quality: 'high', width: 1280, height: 720 });
 let failed = false;
+const remote = [];
+page.on('request', (r) => { const u = r.url(); if (!/^(file|data|blob|devtools):/.test(u)) remote.push(u); });
 try {
   await waitLoaded(page, 180000);
   const st = await page.evaluate(() => window.__prism.state());
@@ -60,6 +62,7 @@ try {
   check('golden replay finishes in the renderer', s4.state === 'finished' && s4.gems === s4.totalGems, `state=${s4.state} gems=${s4.gems}/${s4.totalGems} t=${Number(s4.time).toFixed(2)}`);
   await page.evaluate(() => { window.__prism.fixedDt = 0; });
 
+  check('offline: no network requests', remote.length === 0, remote.slice(0, 3).join(' '));
   const bad = logs.filter((l) => l.type === 'error' || l.type === 'pageerror' || l.type === 'warning');
   check('no console errors or warnings', bad.length === 0, bad.slice(0, 3).map((b) => b.text.slice(0, 160)).join(' | '));
 } catch (e) {
