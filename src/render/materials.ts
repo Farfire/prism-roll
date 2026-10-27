@@ -50,7 +50,7 @@ export const MATERIALS: Record<string, MatDef> = {
   grassGround: { tex: 'grass_path_2', tile: 5, color: '#e6f0c8', roughness: 1, macro: 0.3 },
   basalt: { tex: 'volcanic_rock_tiles', tile: 3, color: '#b8b8c0', roughness: 0.55, macro: 0.15, special: 'water' },
   slate: { tex: 'slate_floor', tile: 3.5, color: '#c8c0c0', roughness: 0.8, macro: 0.15 },
-  walnut: { tex: 'walnut_veneer', tile: 3, color: '#8a5a3a', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, macro: 0.12 },
+  walnut: { tex: 'walnut_veneer', tile: 3, color: '#c08a5c', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, macro: 0.12 },
   ice: { tex: 'Ice002', tile: 4, color: '#d6f2ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.6, special: 'ice', transmission: 0.55, clearcoat: 1, clearcoatRoughness: 0.05 },
   rubber: { tex: 'rubber_tiles', tile: 1.5, color: '#c85a3c', roughness: 0.75, normalScale: 0.4, special: 'rubber', macro: 0.05 },
   bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },

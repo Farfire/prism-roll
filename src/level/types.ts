@@ -168,6 +168,10 @@ export interface AutoWaypoint {
   use?: boolean;
   /** Seconds to wait at this point (timing for movers). */
   wait?: number;
+  /** Hold at this point until the level timer reaches this many seconds (mover timing; runs are deterministic). */
+  at?: number;
+  /** While holding here, give no input (ride a moving platform instead of braking against it). */
+  ride?: boolean;
   /** Max speed fraction toward this point (0..1). */
   speed?: number;
   /** Arrival radius. */

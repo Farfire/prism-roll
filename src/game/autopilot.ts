@@ -15,6 +15,7 @@ export class Autopilot {
   /** After a flagged (precision) jump: bleed off speed in the air so the landing sticks. */
   private airBrake = false;
   private airTicks = 0;
+  private arrived = -1;
   private readonly gi: GameInput = emptyGameInput();
   /** Proportional gain on the velocity error (higher = tighter lines, more braking). */
   gain = 1.4;
@@ -59,11 +60,13 @@ export class Autopilot {
       const sx = wp.p[0] - prev.p[0], sy = wp.p[1] - prev.p[1], sz = wp.p[2] - prev.p[2];
       const L2 = sx * sx + sy * sy + sz * sz;
       const t = ((px - prev.p[0]) * sx + (py - prev.p[1]) * sy + (pz - prev.p[2]) * sz) / Math.max(1e-6, L2);
-      passed = t > 1 && !wp.jump && !wp.wait && wp.r === undefined; // explicit radius = must reach (gems)
+      passed = t > 1 && !wp.jump && !wp.wait && wp.at === undefined && wp.r === undefined; // explicit radius = must reach (gems)
     }
     const r = wp.r ?? 1.0;
-    if ((dist < r && vert < 2.2) || passed) {
+    if ((dist < r && vert < 2.2) || passed || this.arrived === this.idx) {
+      this.arrived = this.idx; // stays arrived while waiting (a ride carries it away)
       if (wp.wait && this.waitUntil < 0) this.waitUntil = s.tick + Math.round(wp.wait * 240);
+      if (wp.at !== undefined && s.time < wp.at) this.waitUntil = Math.max(this.waitUntil, s.tick + 1);
       if (this.waitUntil >= 0 && s.tick < this.waitUntil) {
         // hold position
       } else {
@@ -80,7 +83,7 @@ export class Autopilot {
     // desired horizontal velocity toward the waypoint, slowing into tight arrivals
     const speedFrac = wp.speed ?? 1;
     const vmax = PHYS.maxRollVelocity * speedFrac;
-    const arrive = !!wp.wait || this.idx === this.wps.length - 1;
+    const arrive = !!wp.wait || wp.at !== undefined || this.idx === this.wps.length - 1;
     const vT = arrive ? Math.min(vmax, 2 + dist * 2.2) : vmax;
     const inv = dist > 1e-6 ? 1 / dist : 0;
     let vx = m.v.x, vy = m.v.y, vz = m.v.z;
@@ -96,6 +99,7 @@ export class Autopilot {
       return quantizeInput(gi);
     }
     const holding = this.waitUntil >= 0;
+    if (holding && wp.ride) return quantizeInput(gi);
     const ex = (holding ? 0 : dx * inv * vT) - vx, ey = (holding ? 0 : dy * inv * vT) - vy, ez = (holding ? 0 : dz * inv * vT) - vz;
     const e = Math.hypot(ex, ey, ez) * this.gain;
     if (e > 1e-4) {
