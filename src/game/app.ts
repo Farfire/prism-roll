@@ -14,6 +14,7 @@ import {
   loadSave, writeSave, defaultSave, medalFor, recordFinish, updateUnlocks, host, type SaveData, type Settings,
 } from './save';
 import { SKINS, type SkinId } from '../render/marble';
+import { AudioEngine, type SurfaceSound } from '../audio/audio';
 
 export type Mode = 'menu' | 'play' | 'paused' | 'finish' | 'loading';
 
@@ -33,6 +34,9 @@ export class App {
   private fpsAcc = 0;
   private fpsFrames = 0;
   private frameTimes: number[] = [];
+  /** Frames over 22 ms with the session tick they happened at (perf diagnostics). */
+  readonly spikeLog: { ms: number; tick: number; cpu: number }[] = [];
+  private lastCpu = 0;
   private debugLines: THREE.LineSegments | null = null;
   physicsMs = 0;
   /** For automation: fixed dt per frame instead of wall-clock (0 = real time). */
@@ -46,6 +50,10 @@ export class App {
   private lastRender = 0;
   private ignorePauseUntil = 0;
   private finishTimer = 0;
+  readonly audio = new AudioEngine();
+  private muted = false;
+  private freezeTickAt = 0;
+  private camFwd = new THREE.Vector3();
   readonly events: { type: string; data: Record<string, unknown> }[] = [];
 
   constructor(root: HTMLElement) {
@@ -58,6 +66,13 @@ export class App {
   async boot(): Promise<void> {
     const params = new URLSearchParams(location.search);
     this.save = await loadSave();
+    this.muted = params.has('mute');
+    this.audio.init();
+    // a first click/key also resumes audio if the context started suspended
+    const kick = () => this.audio.resume();
+    window.addEventListener('pointerdown', kick);
+    window.addEventListener('keydown', kick);
+    window.addEventListener('focus', () => { if (this.mode !== 'paused') this.audio.duck(false); });
     const quality = (params.get('quality') as QualityName) || this.save.settings.quality;
     this.engine = new Engine({ canvas: this.canvas, quality });
     this.input = new Input(this.canvas);
@@ -67,7 +82,7 @@ export class App {
     this.applySettings();
     if (this.save.settings.fullscreen) void host()?.toggleFullscreen(true);
     // auto-pause on focus loss or when the pointer lock is dropped (Esc while locked)
-    window.addEventListener('blur', () => this.autoPause());
+    window.addEventListener('blur', () => { this.audio.duck(true); this.autoPause(); });
     document.addEventListener('pointerlockchange', () => {
       if (!document.pointerLockElement && this.mode === 'play' && !this.direct) {
         this.autoPause();
@@ -120,7 +135,7 @@ export class App {
         this.applySkin();
       },
       changeSetting: (k, v) => this.changeSetting(k, v),
-      sound: () => undefined,
+      sound: (s) => this.audio.play(s),
     });
   }
 
@@ -149,6 +164,8 @@ export class App {
       this.engine.resize(window.innerWidth, window.innerHeight);
     }
     this.showFps = st.showFps;
+    if (this.muted) this.audio.setVolumes(0, 0, 0);
+    else this.audio.setVolumes(st.masterVolume, st.musicVolume, st.sfxVolume);
     this.hud.fps.classList.toggle('hidden', !this.debugOn && !this.showFps);
     if (this.play) {
       this.play.autoRepeatJump = st.autoRepeatJump;
@@ -184,6 +201,8 @@ export class App {
     this.input.releaseLock();
     document.body.classList.remove('playing');
     this.menus.show('main');
+    this.audio.duck(false);
+    this.audio.setMood('menu');
   }
 
   async playLevel(id: string): Promise<void> {
@@ -204,6 +223,8 @@ export class App {
     p.menuOrbit = false;
     p.paused = false;
     p.playback = null;
+    this.audio.duck(false);
+    this.audio.setMood(p.level.def.theme.music, p.level.def.theme.ambient);
     const rec = this.save.levels[p.level.def.id];
     p.setGhost(this.save.settings.ghost && rec?.replay && !this.direct ? safeDecode(rec.replay) : null);
     p.restart();
@@ -225,6 +246,7 @@ export class App {
     if (!p || this.mode !== 'play') return;
     p.paused = true;
     this.mode = 'paused';
+    this.audio.duck(true);
     this.input.releaseLock();
     document.body.classList.remove('playing');
     this.menus.show('pause');
@@ -236,6 +258,7 @@ export class App {
     this.menus.hide();
     p.paused = false;
     this.mode = 'play';
+    this.audio.duck(false);
     this.input.clearPressed();
     this.input.requestLock();
     document.body.classList.add('playing');
@@ -328,6 +351,7 @@ export class App {
     document.documentElement.style.setProperty('--accent-rgb', `${Math.round(ac.r * 255)}, ${Math.round(ac.g * 255)}, ${Math.round(ac.b * 255)}`);
     p.skin = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'catseye') as SkinId;
     p.autoRepeatJump = this.save.settings.autoRepeatJump;
+    p.onSound = (type, a, b, pos) => this.audio.play(type, a, b, pos);
     await p.load(def, (f, l) => this.setLoading(f, l));
     this.play = p;
     this.lastFinish = null;
@@ -364,12 +388,14 @@ export class App {
     const cap = this.save.settings.fpsCap;
     if (cap > 0 && this.fixedDt === 0 && now - this.lastRender < 1000 / cap - 1.5) return;
     this.lastRender = now;
+    const cpu0 = performance.now();
     let dt = (now - this.last) / 1000;
     this.last = now;
     if (this.fixedDt > 0) dt = this.fixedDt;
     dt = Math.min(dt, 0.1);
     this.frameTimes.push(dt * 1000);
-    if (this.frameTimes.length > 600) this.frameTimes.shift();
+    if (this.frameTimes.length > 6000) this.frameTimes.shift();
+    if (dt > 0.022 && this.spikeLog.length < 200) this.spikeLog.push({ ms: Math.round(dt * 1000), tick: this.play?.session.tick ?? -1, cpu: this.lastCpu });
     this.input.pollPad();
     const p = this.play;
     if (p) {
@@ -383,12 +409,20 @@ export class App {
       p.frame(dt);
       this.physicsMs = performance.now() - t0;
       const m = p.session.marble;
+      const sp = Math.hypot(m.v.x, m.v.y, m.v.z);
+      const live = this.mode === 'play' && !p.paused && p.intro < 0 && !p.menuOrbit;
+      this.audio.updateRolling(sp, m.grounded, SURF_SOUND[m.groundSurf] ?? 'default', live && p.session.state !== 'countdown');
+      const cam = this.engine.cam.camera;
+      cam.getWorldDirection(this.camFwd);
+      this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.camFwd.x, this.camFwd.y, this.camFwd.z, cam.up.x, cam.up.y, cam.up.z);
+      if (live && p.session.tick < p.session.freezeUntil && now > this.freezeTickAt) { this.freezeTickAt = now + 500; this.audio.play('tick'); }
       this.hud.setSpeed(this.save.settings.showSpeed && this.mode === 'play' ? Math.hypot(m.v.x, m.v.y, m.v.z) : null);
     }
     this.engine.render(dt);
     // reflection cube after the main frame (uses this frame's shadow maps)
     if (p) p.marble.updateCube(this.engine.renderer, this.engine.scene);
     this.updateDebug(dt);
+    this.lastCpu = Math.round((performance.now() - cpu0) * 10) / 10;
   };
 
   private updateDebug(dt: number): void {
@@ -450,6 +484,7 @@ export class App {
 
   resetFrameStats(): void {
     this.frameTimes = [];
+    this.spikeLog.length = 0;
   }
 
   /** Freeze the sim and place the camera at a pose (for screenshots). */
@@ -496,3 +531,5 @@ function safeDecode(s: string | null): Replay | null {
   if (!s) return null;
   try { return decodeReplay(s); } catch { return null; }
 }
+
+const SURF_SOUND: SurfaceSound[] = ['default', 'ice', 'bouncy', 'grip', 'boost', 'gravity', 'bouncy', 'default'];

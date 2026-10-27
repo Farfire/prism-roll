@@ -75,6 +75,8 @@ try {
     await p2.waitForFunction(() => window.__prism.mode === 'menu', null, { timeout: 30000 });
     const btns = await p2.evaluate(() => [...document.querySelectorAll('.screen-main .btn')].map((b) => b.textContent));
     check('main menu renders', btns.length === 5, btns.join(', '));
+    const au = await p2.evaluate(() => ({ state: window.__prism.audio.ctx?.state, mood: window.__prism.audio.moodId }));
+    check('audio context running with menu music', au.state === 'running' && au.mood === 'menu', JSON.stringify(au));
     await p2.keyboard.press('Enter');
     await frames(p2, 20);
     const intro = await p2.evaluate(() => window.__prism.play.intro >= 0);

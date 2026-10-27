@@ -25,3 +25,12 @@ Fresh-context reviewer, given §6 and the 7 Golden Causeway shots. Top findings,
 9. **No god rays / no life** → open (phase 4 particles: motes, birds).
 10. **Gem flare streak, caustic large and shapeless** → halo ×0.5, gems ×1.2 larger, ground pool brighter; caustic now a tight ellipse inside the shadow; contact shadow darker. ✅
 Also fixed in passing: per-frame `THREE.Color` allocations in `Items.update`.
+
+## 2026-10-27 — Phase 4 VFX pass and perf investigation
+VFX shots (`node tools/vfx-shots.mjs`): rolling dust, jump puff, landing ring + sparks, gem burst, checkpoint pillar, finish confetti and respawn all render and read. Fixes after the first look: rolling dust was too faint (alpha ×1.6, size ×1.4), and lit puffs were too dark (sun term ×2.4).
+
+The perf runner now plays the golden replay through the whole course; earlier numbers came from the end of a fall-and-respawn loop. Its stats window also grew from 600 frames to 6000. Findings:
+- **100 ms hitch at the first gem pickup.** An opaque MeshBasicMaterial program was first compiled in the post chain's linear target (compileAsync compiles the canvas variant). Fix: after compileAsync, render one real frame with every object forced visible and unculled. `renderer.info.programs` no longer grows during play. ✅
+- **N8AO at half-res on High**: 8 samples / 4 denoise samples (was 16/8). God rays 40 samples (was 60). High resScale 0.78→0.68, cloud steps 36→30.
+- **Unresolved: 28–35 ms frame clusters around the colonnade, while moving only.** They reproduce at every quality preset and resolution, with AO, god rays, clouds, CSM, the reflection cube, VFX or the HUD each switched off. The same spot frozen renders at 13.75 ms. A CDP profile shows the time blocked inside GL calls (GPU backpressure). The cause is still open; tools for the next pass: `tools/ab.mjs`, `tools/profile.mjs`, and spike logging (`spikeLog`, ms@tick with in-loop CPU ms).
+Fullscreen visible (1512×982 pt @2x): High avg 13.0 ms (77 fps), p95 17.6, p99 32; Medium avg 9.8 ms (102 fps), p99 28.

@@ -115,11 +115,22 @@ export class Play {
     onProgress?.(0.9, 'Warming shaders');
     this.restart();
     // Shader warm-up: compile everything that can appear during play, then render the cube once.
+    // decals stay visible through the first real frame: that frame renders into the post chain's
+    // linear targets, which is the program variant used in play (compileAsync targets the canvas)
+    this.vfx.prewarm(true);
     await e.renderer.compileAsync(e.scene, e.cam.camera);
     // one full frame first so shadow maps exist before the reflection cube samples them
     this.frame(0);
     e.render(0);
     this.marble.updateCube(e.renderer, e.scene, true);
+    // Second warm-up: one real frame (post chain + reflection cube) with every object forced visible
+    // and unculled, so each material's program variant for the linear post targets exists before play.
+    const saved: [THREE.Object3D, boolean, boolean][] = [];
+    e.scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    e.render(0);
+    this.marble.updateCube(e.renderer, e.scene, true);
+    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
+    this.vfx.prewarm(false);
     onProgress?.(1, 'Ready');
   }
 

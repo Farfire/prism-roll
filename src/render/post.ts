@@ -146,6 +146,12 @@ export class PostChain {
       ao.configuration.intensity = 2.2;
       ao.configuration.color = new THREE.Color(0.12, 0.08, 0.06);
       ao.configuration.halfRes = q.aoHalfRes;
+      // half-res High: fewer samples (the denoiser hides the difference); full quality on Ultra
+      if (q.aoHalfRes) {
+        ao.configuration.aoSamples = 8;
+        ao.configuration.denoiseSamples = 4;
+        ao.configuration.denoiseRadius = 8;
+      }
       ao.configuration.depthAwareUpsampling = true;
       ao.configuration.gammaCorrection = false;
       ao.setQualityMode(q.aoHalfRes ? 'Low' : 'Medium');
@@ -155,7 +161,7 @@ export class PostChain {
     const first: Effect[] = [this.atmosphere];
     if (q.godrays) {
       this.godrays = new GodRaysEffect(camera, sunMesh, {
-        resolutionScale: 0.5, density: 0.94, decay: 0.92, weight: 0.24, exposure: 0.42, samples: 60, clampMax: 1.0, blur: true,
+        resolutionScale: 0.5, density: 0.94, decay: 0.92, weight: 0.24, exposure: 0.42, samples: 40, clampMax: 1.0, blur: true,
       });
       first.push(this.godrays);
     }

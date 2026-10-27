@@ -13,10 +13,11 @@ const seconds = Number(arg('seconds', 20));
 const uncapped = args.includes('--uncapped');
 const only = arg('level', null);
 const qo = arg('qo', null);
+const fullscreen = args.includes('--fullscreen');
 const levels = only ? [only] : JSON.parse(readFileSync(join(ROOT, 'tools/levels.json'), 'utf8'));
 const out = [];
 for (const level of levels) {
-  const { app, page, logs } = await launch({ level, quality, width: 1512, height: 982, extraEnv: { ...(uncapped ? { PRISM_UNCAPPED: '1' } : {}), ...(qo ? { PRISM_QO: qo } : {}) } });
+  const { app, page, logs } = await launch({ level, quality, width: 1512, height: 982, hidden: !args.includes('--visible'), extraEnv: { ...(fullscreen ? { PRISM_FULLSCREEN: '1' } : {}), ...(uncapped ? { PRISM_UNCAPPED: '1' } : {}), ...(qo ? { PRISM_QO: qo } : {}) } });
   try {
     await waitLoaded(page, 180000);
     await frames(page, 60);
@@ -41,6 +42,8 @@ for (const level of levels) {
     const r = { level, quality, ...stats, fps: 1000 / stats.avg, draws, tris, heapMB: heap1 / 1048576, heapDeltaMB: (heap1 - heap0) / 1048576 };
     out.push(r);
     console.log(`${level} [${quality}${qo ? ' ' + qo : ''}] avg ${stats.avg.toFixed(2)} ms (${r.fps.toFixed(0)} fps) p50 ${stats.p50.toFixed(2)} p95 ${stats.p95.toFixed(2)} p99 ${stats.p99.toFixed(2)} draws ${draws} tris ${(tris / 1000).toFixed(0)}k heap ${r.heapMB.toFixed(0)}MB (Δ${r.heapDeltaMB.toFixed(1)})`);
+    const spikes = await page.evaluate(() => window.__prism.spikeLog.slice(0, 40));
+    if (spikes.length) console.log('  spikes (ms@tick):', spikes.map((x) => `${x.ms}@${x.tick}(cpu${x.cpu})`).join(' '));
     const errs = logs.filter((l) => l.type === 'error' || l.type === 'warning');
     if (errs.length) console.log('  console:', errs.slice(0, 3).map((e) => e.text.slice(0, 150)));
   } finally {

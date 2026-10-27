@@ -40,8 +40,8 @@ export const QUALITY: Record<QualityName, Quality> = {
     cubeEvery: 1, cubeRes: 96, particles: 0.6, foliage: 0.6, motionBlur: false,
   },
   high: {
-    name: 'high', level: 2, resScale: 0.78, dprCap: 2, csm: true, cascades: 3, shadowMapSize: 2048, ao: true, aoHalfRes: true,
-    bakeAO: true, aoRays: 16, clouds: true, cloudScale: 0.22, cloudSteps: 36, godrays: true, bloom: true, smaa: true, grain: true,
+    name: 'high', level: 2, resScale: 0.68, dprCap: 2, csm: true, cascades: 3, shadowMapSize: 2048, ao: true, aoHalfRes: true,
+    bakeAO: true, aoRays: 16, clouds: true, cloudScale: 0.22, cloudSteps: 30, godrays: true, bloom: true, smaa: true, grain: true,
     cubeEvery: 1, cubeRes: 128, particles: 1, foliage: 1, motionBlur: true,
   },
   ultra: {

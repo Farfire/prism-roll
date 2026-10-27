@@ -10,6 +10,8 @@ app.setName('PRISM ROLL');
 // Smooth 120 Hz on ProMotion; never throttle a hidden or background window (tests, perf)
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
+// procedural audio starts at boot (menu music) without waiting for a click
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (process.env.PRISM_UNCAPPED === '1') app.commandLine.appendSwitch('disable-frame-rate-limit');
 
 // automated runs never touch the player's real save
@@ -40,6 +42,8 @@ function createWindow(): BrowserWindow {
     const v = process.env[`PRISM_${k.toUpperCase()}`];
     if (v) query[k] = v;
   }
+  // automated runs are silent
+  if (isTest) query.mute = '1';
   win.loadFile(join(__dirname, '..', 'dist', 'index.html'), { query });
   if (!hidden) win.once('ready-to-show', () => win.show());
   if (process.env.PRISM_FULLSCREEN === '1') win.setFullScreen(true);

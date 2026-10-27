@@ -386,6 +386,11 @@ export class Vfx {
     this.ring(x, y - 0.19, z, 0, 1, 0, 2, _c.clone().multiplyScalar(0.3), 0.45);
   }
 
+  /** Make every decal visible for the shader warm-up compile (call with false afterwards). */
+  prewarm(on: boolean): void {
+    for (const r of this.rings) { r.mesh.visible = on; (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0; }
+  }
+
   dispose(): void {
     this.particles.dispose();
     this.rings[0]?.mesh.geometry.dispose();
