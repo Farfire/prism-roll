@@ -34,3 +34,21 @@ The perf runner now plays the golden replay through the whole course; earlier nu
 - **N8AO at half-res on High**: 8 samples / 4 denoise samples (was 16/8). God rays 40 samples (was 60). High resScale 0.78→0.68, cloud steps 36→30.
 - **Unresolved: 28–35 ms frame clusters around the colonnade, while moving only.** They reproduce at every quality preset and resolution, with AO, god rays, clouds, CSM, the reflection cube, VFX or the HUD each switched off. The same spot frozen renders at 13.75 ms. A CDP profile shows the time blocked inside GL calls (GPU backpressure). The cause is still open; tools for the next pass: `tools/ab.mjs`, `tools/profile.mjs`, and spike logging (`spikeLog`, ms@tick with in-loop CPU ms).
 Fullscreen visible (1512×982 pt @2x): High avg 13.0 ms (77 fps), p95 17.6, p99 32; Medium avg 9.8 ms (102 fps), p99 28.
+
+## 2026-10-27 — Art-director review #2 (subagent, all 8 levels), polish pass 1
+A fresh-context reviewer looked at gameplay and scenic sheets for every level. Ranked cross-level findings, and what was done:
+1. **Same backdrop everywhere** (open sky over a cloud sea): partly by design ("courses floating above the clouds"). Canyon and cavern use close rock rings. Open: a cathedral roof and interior, a curved planet limb for Starfall.
+2. **Chase camera too low and close**: raised to height 0.85, distance 4.9, default pitch 0.4, so it frames more of the path ahead. ✅
+3. **Weak key light, strong fill**: IBL ×0.8 globally, sun ×1.15. ✅
+4. **Texture scale and projection** (stretching on chutes and island undersides): open (triplanar on spires).
+5. **No bevel highlight on edges**: open (lit chamfer / edge mask).
+6. **Washed-out haze**: some levels' haze was thinned while authoring them. Open: sun-angle fog colour.
+7. **Matte materials**: wet steel is now dark and glossy. ✅ Open: walnut grain, brass roughness.
+8. **Signs and marble**: plaques were restyled earlier (dark stone, gold lettering). Open: the marble's rim and Fresnel.
+Per level: Floating Gardens now has wind-swept instanced grass on every grass-topped block (density × quality.foliage) ✅. Crystal Depths' "Tron grid" is now sparse, thin engraved channels with flowing pulses ✅ (the grid had a shader bug that lit the whole face). Rain City rain is denser, larger and closer to the camera ✅.
+
+## 2026-10-27 — Soak / leaks
+`node tools/soak.mjs --minutes N` cycles all 8 levels with restarts and logs JS heap plus GPU resource counts. The first run grew by 18 geometries and 58 textures per level load. Fixed: the CSM addon left cascade shadow maps alive; the post chain was rebuilt per level (now built once and re-themed); marble inner meshes, plaque textures, mountain texture clones, GLTF props and sky noise were never disposed. Now: setupTheme is leak-free, and a level load leaves 2 textures (open, small). The JS heap stays flat.
+
+## 2026-10-27 — Fuzz
+`tests/sim/fuzz-levels.test.ts`: seeded random input on every level, checking for exceptions, non-finite state and escapes past the bounds without a respawn. CI runs 300 s per level (about 6 s total). The full 10,000 s per level (`PRISM_FUZZ_FULL=1`) passed in 95 s.

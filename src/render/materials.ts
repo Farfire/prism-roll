@@ -59,7 +59,7 @@ export const MATERIALS: Record<string, MatDef> = {
   amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.6, roughMin: 0.03, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#7440ff', emissiveIntensity: 1.6, macro: 0.1 },
   quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#5ad2ff', emissiveIntensity: 0.9, macro: 0.08 },
   windows: { tex: 'slate_floor', tile: 6, color: '#55565c', roughness: 0.9, macro: 0.2, special: 'windows', emissive: '#ffb36a', emissiveIntensity: 2.0, noShadow: true },
-  wetSteel: { tex: 'Metal048A', tile: 2, color: '#7a8088', metalness: 1, roughness: 1.2, roughMin: 0.04, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
+  wetSteel: { tex: 'Metal048A', tile: 2, color: '#3e434c', metalness: 1, roughness: 0.6, roughMin: 0.02, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
   glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
 };
 
@@ -143,12 +143,13 @@ ${special === 'rubber' ? `
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   {
     // engraved luminous lines flowing along the surface
-    float lines = abs(fract(vPrUv.x * 0.9 + 0.5) - 0.5);
-    float line = smoothstep(0.035, 0.0, lines);
-    float flow = pow(0.5 + 0.5 * sin(vPrUv.y * 1.3 - uTime * 3.0 + vPrUv.x * 2.0), 6.0);
-    float grid = 1.0 - smoothstep(0.0, 0.02, 0.5 - abs(fract(vPrUv.y * 0.25) - 0.5)); // thin cross lines at cell edges
-    totalEmissiveRadiance *= line * (0.25 + flow * 1.6) + grid * 0.2;
-    diffuseColor.rgb *= 1.0 - line * 0.6;
+    // sparse, thin engraved channels running with the surface, lit by pulses flowing along them
+    float lines = abs(fract(vPrUv.x * 0.45 + 0.5) - 0.5);
+    float w = max(fwidth(vPrUv.x * 0.45), 1e-4);
+    float line = 1.0 - smoothstep(0.012, 0.012 + w * 1.5, lines);
+    float flow = pow(0.5 + 0.5 * sin(vPrUv.y * 0.9 - uTime * 2.4 + floor(vPrUv.x * 0.45) * 1.7), 8.0);
+    totalEmissiveRadiance *= line * (0.18 + flow * 1.8);
+    diffuseColor.rgb *= 1.0 - line * 0.5;
   }`);
     } else if (special === 'danger') {
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

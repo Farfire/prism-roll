@@ -18,9 +18,9 @@ const PITCH_MAX = (70 * Math.PI) / 180;
 export class OrbitCamera {
   readonly camera: THREE.PerspectiveCamera;
   yaw = 0; // radians, 0 looks toward -Z in the gravity frame
-  pitch = 0.32; // positive looks down at the marble
-  distance = 4.3;
-  height = 0.55;
+  pitch = 0.4; // positive looks down at the marble
+  distance = 4.9;
+  height = 0.85;
   settings: CameraSettings = { fov: 80, autoFollow: false, shake: true };
 
   private up = new THREE.Vector3(0, 1, 0);
@@ -67,7 +67,7 @@ export class OrbitCamera {
     if (this.refFwd.lengthSq() < 1e-6) this.refFwd.set(1, 0, 0).projectOnPlane(this.up);
     this.refFwd.normalize();
     this.yaw = (-yawDeg * Math.PI) / 180;
-    this.pitch = 0.3;
+    this.pitch = 0.4;
     this.focus.copy(focus);
     this.hasPos = false;
     this.collideDist = 99;

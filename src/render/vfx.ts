@@ -120,12 +120,12 @@ export class Vfx {
   /** Per-level ambient particles around the camera (lit motes, petals, sand, snow, embers…). */
   private ambient(dt: number, cam: THREE.Vector3): void {
     const kind = this.ambientKind;
-    const rate = (kind === 'rain' ? 260 : kind === 'snow' ? 70 : 32) * this.quality;
+    const rate = (kind === 'rain' ? 700 : kind === 'snow' ? 70 : 32) * this.quality;
     this.ambientAcc += dt * rate;
     while (this.ambientAcc >= 1) {
       this.ambientAcc -= 1;
       const s = this.glow();
-      const rad = 4 + R() * 16, a = R() * Math.PI * 2;
+      const rad = (kind === 'rain' ? 1.5 + R() * 12 : 4 + R() * 16), a = R() * Math.PI * 2;
       s.x = cam.x + Math.cos(a) * rad; s.y = cam.y + (R() - 0.35) * 8; s.z = cam.z + Math.sin(a) * rad;
       if (kind === 'meteors' && R() < 0.03) {
         // a meteor: a long bright streak high across the sky
@@ -159,8 +159,8 @@ export class Vfx {
         case 'rain': {
           s.y = cam.y + 6 + R() * 6;
           s.vx = 1.2; s.vy = -24 - R() * 6; s.vz = 0.6;
-          s.life = 0.7; s.size0 = 0.012; s.size1 = 0.012; s.stretch = 0.05;
-          s.r = 0.5; s.g = 0.55; s.b = 0.65; s.a = 0.35;
+          s.life = 0.7; s.size0 = 0.02; s.size1 = 0.02; s.stretch = 0.035;
+          s.r = 0.75; s.g = 0.8; s.b = 0.95; s.a = 0.55;
           this.particles.emitGlow(s);
           break;
         }

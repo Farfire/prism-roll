@@ -6,7 +6,7 @@ import type { LevelDef } from '../level/types';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { CompiledLevel } from '../level/compile';
 import type { GeomBuilder } from '../level/geom';
-import { MaterialLibrary, MATERIALS } from './materials';
+import { MaterialLibrary, MATERIALS, shared } from './materials';
 import { bakeVertexAO } from './bake';
 import type { AssetCache } from './assets';
 import type { Quality } from './quality';
@@ -147,6 +147,7 @@ export class LevelView {
     await this.buildScenery(q);
     onProgress?.(0.9, 'Placing rocks');
     await this.buildProps();
+    this.buildGrass(q);
   }
 
   /** Turned brass pendulum bob with a hot-orange danger band (render only). */
@@ -171,6 +172,73 @@ export class LevelView {
     band.position.set(b.offset[0], b.offset[1] - 0.02 * H, b.offset[2]);
     grp.add(band);
     this.disposables.push(geo, band.geometry, band.material as THREE.Material);
+  }
+
+  /** Instanced wind-swept grass on grass-topped blocks (render only; density scales with quality). */
+  private buildGrass(q: Quality): void {
+    const tops: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
+    for (const p of this.level.def.pieces) {
+      if (p.kind !== 'block' || (p.mat !== 'grassGround' && p.topMat !== 'grassGround') || p.rot) continue;
+      const m = 0.35; // keep off the bevelled rim
+      tops.push({ x0: p.pos[0] - p.size[0] / 2 + m, x1: p.pos[0] + p.size[0] / 2 - m, z0: p.pos[2] - p.size[2] / 2 + m, z1: p.pos[2] + p.size[2] / 2 - m, y: p.pos[1] + p.size[1] / 2 });
+    }
+    if (!tops.length) return;
+    // one blade: a tapered 3-segment strip, base at y=0, height 1 (scaled per instance)
+    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    const segs = 3;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, w = 0.035 * (1 - t * 0.92);
+      pos.push(-w, t, 0, w, t, 0);
+      const c = [0.16 + 0.5 * t, 0.3 + 0.45 * t, 0.08 + 0.12 * t];
+      col.push(...c, ...c);
+      if (i < segs) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = shared.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+  {
+    vec3 ip = instanceMatrix[3].xyz;
+    float k = position.y * position.y;
+    float gust = sin(uTime * 1.6 + ip.x * 0.35 + ip.z * 0.22) * 0.6 + sin(uTime * 3.1 + ip.x * 1.7 - ip.z * 1.3) * 0.25;
+    transformed.x += gust * 0.22 * k;
+    transformed.z += cos(uTime * 1.3 + ip.z * 0.4) * 0.08 * k;
+  }`);
+    };
+    mat.customProgramCacheKey = () => 'pr-grass';
+    let area = 0;
+    for (const t of tops) area += (t.x1 - t.x0) * (t.z1 - t.z0);
+    const count = Math.min(40000, Math.round(area * 26 * q.foliage));
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(), p3 = new THREE.Vector3(), e = new THREE.Euler();
+    let seed = 12345;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    let n = 0;
+    for (const t of tops) {
+      const share = Math.round((count * (t.x1 - t.x0) * (t.z1 - t.z0)) / area);
+      for (let i = 0; i < share && n < count; i++, n++) {
+        p3.set(t.x0 + rnd() * (t.x1 - t.x0), t.y - 0.02, t.z0 + rnd() * (t.z1 - t.z0));
+        e.set((rnd() - 0.5) * 0.35, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.35);
+        qt.setFromEuler(e);
+        const h = 0.18 + rnd() * rnd() * 0.32;
+        sc.set(0.8 + rnd() * 0.6, h, 1);
+        inst.setMatrixAt(n, m4.compose(p3, qt, sc));
+      }
+    }
+    inst.count = n;
+    inst.receiveShadow = true;
+    inst.castShadow = false;
+    inst.frustumCulled = false;
+    inst.name = 'grass';
+    this.group.add(inst);
+    this.disposables.push(geo, mat);
   }
 
   /** Interpolate mover transforms between the previous and current physics tick. */

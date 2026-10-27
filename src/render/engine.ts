@@ -149,7 +149,8 @@ export class Engine {
     this.envRT = this.pmrem.fromCubemap(cube.texture);
     cube.dispose();
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 1;
+    // a stronger key light against a lighter fill: shadows read, forms model
+    this.scene.environmentIntensity = 0.8;
     this.scene.environmentRotation.set(0, 0, 0);
 
     // Sun / shadows
@@ -175,7 +176,7 @@ export class Engine {
       this.csm.remove(); this.csm.dispose(); this.csm = null;
     }
     if (this.sun) { this.scene.remove(this.sun, this.sun.target); this.sun.dispose(); this.sun = null; }
-    const intensity = theme.sunIntensity ?? 4;
+    const intensity = (theme.sunIntensity ?? 4) * 1.15;
     const q = this.quality;
     if (q.csm) {
       this.csm = new CSM({
