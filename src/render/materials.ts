@@ -40,7 +40,7 @@ export const MATERIALS: Record<string, MatDef> = {
   marble: { tex: 'Onyx015', tile: 2.4, color: '#ffffff', roughness: 3, roughMin: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08, slabs: 1.5, sideDark: 0.82 },
   marbleGrey: { tex: 'Marble012', tile: 3, color: '#e6e2de', roughness: 3, roughMin: 0.36, clearcoat: 0.25, macro: 0.1, sideDark: 0.85 },
   darkMarble: { tex: 'Marble016', tile: 4, color: '#9a9a9a', roughness: 2, roughMin: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.08, macro: 0.05 },
-  gravity: { tex: 'Marble016', tile: 4, color: '#5a5f6e', roughness: 2, roughMin: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.06, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 2.5 },
+  gravity: { tex: 'Marble016', tile: 4, color: '#23252e', roughness: 2, roughMin: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.08, envIntensity: 0.5, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 3.2 },
   redSandstone: { tex: 'red_sandstone_wall', tile: 4, color: '#ffd2b3', roughness: 1, macro: 0.2 },
   sandstone: { tex: 'sandstone_cracks', tile: 5, color: '#ffd9b8', roughness: 1, macro: 0.25 },
   canyonRock: { tex: 'cliff_side', tile: 9, color: '#ffffff', roughness: 1, normalScale: 1.6, macro: 0.3 },
@@ -56,6 +56,8 @@ export const MATERIALS: Record<string, MatDef> = {
   bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },
   boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 1.4, roughMin: 0.12, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
   danger: { tex: 'Marble016', tile: 3, color: '#3a3330', roughness: 2, roughMin: 0.3, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 6 },
+  amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.6, roughMin: 0.03, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#7440ff', emissiveIntensity: 1.6, macro: 0.1 },
+  quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#5ad2ff', emissiveIntensity: 0.9, macro: 0.08 },
   glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
 };
 
@@ -142,7 +144,7 @@ ${special === 'rubber' ? `
     float lines = abs(fract(vPrUv.x * 0.9 + 0.5) - 0.5);
     float line = smoothstep(0.035, 0.0, lines);
     float flow = pow(0.5 + 0.5 * sin(vPrUv.y * 1.3 - uTime * 3.0 + vPrUv.x * 2.0), 6.0);
-    float grid = smoothstep(0.02, 0.0, abs(fract(vPrUv.y * 0.25) - 0.5) - 0.48);
+    float grid = 1.0 - smoothstep(0.0, 0.02, 0.5 - abs(fract(vPrUv.y * 0.25) - 0.5)); // thin cross lines at cell edges
     totalEmissiveRadiance *= line * (0.25 + flow * 1.6) + grid * 0.2;
     diffuseColor.rgb *= 1.0 - line * 0.6;
   }`);
