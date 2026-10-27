@@ -11,18 +11,18 @@ const movers: MoverSpec[] = [];
 // Nave walls with tall window gaps (light shafts), on both sides
 for (const x of [-10.5, 10.5]) {
   for (let z = 6; z > -112; z -= 11) {
-    pieces.push({ kind: 'block', pos: [x, 6, z - 4], size: [1.6, 26, 8], mat: 'sandstoneBlocks', bevel: 0.1 });
-    pieces.push({ kind: 'block', pos: [x, 17.5, z - 9.5], size: [1.6, 3, 3], mat: 'sandstoneBlocks', bevel: 0.1 });
+    pieces.push({ kind: 'block', pos: [x, 6, z - 4], size: [1.6, 26, 8], mat: 'cathedralStone', bevel: 0.1 });
+    pieces.push({ kind: 'block', pos: [x, 17.5, z - 9.5], size: [1.6, 3, 3], mat: 'cathedralStone', bevel: 0.1 });
   }
 }
 // Vaulted roof: a diaphragm arch over each wall pier, a ceiling on top. Between the arches and the
 // wall tops a clerestory gap stays open, so the interior is lit only through windows.
 for (let z = 2; z > -112; z -= 11) {
-  pieces.push({ kind: 'arch', pos: [0, 12, z], span: 19.4, height: 10.5, thickness: 1.2, pier: 1.4, mat: 'sandstoneBlocks' });
+  pieces.push({ kind: 'arch', pos: [0, 12, z], span: 19.4, height: 10.5, thickness: 1.2, pier: 1.4, mat: 'cathedralStone' });
 }
 pieces.push({ kind: 'block', pos: [0, 23, -54.5], size: [22.2, 1, 125], mat: 'walnut', bevel: 0.1 });
 // End wall with a rose window behind the great gear
-pieces.push({ kind: 'block', pos: [0, 6, -117], size: [22.6, 34, 1.6], mat: 'sandstoneBlocks', bevel: 0.1 });
+pieces.push({ kind: 'block', pos: [0, 6, -117], size: [22.6, 34, 1.6], mat: 'cathedralStone', bevel: 0.1 });
 // tracery: 12 petals, an inner rosette of 12 short panes and a brass rim of 24 segments
 for (let i = 0; i < 24; i++) {
   const a = (i / 24) * 360, r = (a * Math.PI) / 180;
@@ -73,7 +73,7 @@ for (let k = 0; k < 6; k++) {
 }
 pieces.push({ kind: 'block', pos: [0, -0.6, -100], size: [14, 1.2, 14], mat: 'walnut', bevel: 0.05 });
 pieces.push({ kind: 'block', pos: [0, -2.2, -100], size: [13, 2, 13], mat: 'darkMarble', bevel: 0.1 });
-for (const x of [-5.6, 5.6]) for (const z of [-94.5, -105.5]) pieces.push({ kind: 'column', pos: [x, 0, z], height: 8, radius: 0.5, mat: 'sandstoneBlocks', capital: true });
+for (const x of [-5.6, 5.6]) for (const z of [-94.5, -105.5]) pieces.push({ kind: 'column', pos: [x, 0, z], height: 8, radius: 0.5, mat: 'cathedralStone', capital: true });
 
 // Giant decorative gears behind the windows and above the finish (render + harmless collision)
 const gear = (pos: [number, number, number], axis: [number, number, number], R: number, teeth: number, speed: number, thick: number) => {
@@ -85,12 +85,12 @@ const gear = (pos: [number, number, number], axis: [number, number, number], R: 
     const at = (r: number): [number, number, number] => (ax === 'x' ? [0, c * r, s * r] : ax === 'z' ? [c * r, s * r, 0] : [c * r, 0, s * r]);
     const rot = (deg: number): [number, number, number] => (ax === 'x' ? [deg, 0, 0] : ax === 'z' ? [0, 0, deg] : [0, -deg, 0]);
     const tSize: [number, number, number] = ax === 'x' ? [thick, R * 0.22, R * 0.2] : ax === 'z' ? [R * 0.22, R * 0.2, thick] : [R * 0.22, thick, R * 0.2];
-    blocks.push({ pos: at(R), size: tSize, rot: rot((a * 180) / Math.PI), mat: 'brass', bevel: 0.05 });
+    blocks.push({ pos: at(R), size: tSize, rot: rot((a * 180) / Math.PI), mat: 'gearBrass', bevel: 0.05 });
     const rim: [number, number, number] = ax === 'x' ? [thick * 0.8, R * 0.18, (2 * Math.PI * R) / teeth * 1.05] : ax === 'z' ? [R * 0.18, (2 * Math.PI * R) / teeth * 1.05, thick * 0.8] : [R * 0.18, thick * 0.8, (2 * Math.PI * R) / teeth * 1.05];
-    blocks.push({ pos: at(R * 0.86), size: rim, rot: rot((a * 180) / Math.PI), mat: 'brass', bevel: 0.03 });
+    blocks.push({ pos: at(R * 0.86), size: rim, rot: rot((a * 180) / Math.PI), mat: 'gearBrass', bevel: 0.03 });
     if (i % (teeth / 6) === 0) {
       const sp: [number, number, number] = ax === 'x' ? [thick * 0.5, R * 0.75, R * 0.08] : ax === 'z' ? [R * 0.75, R * 0.08, thick * 0.5] : [R * 0.75, thick * 0.5, R * 0.08];
-      blocks.push({ pos: at(R * 0.42), size: sp, rot: rot((a * 180) / Math.PI), mat: 'brass', bevel: 0.03 });
+      blocks.push({ pos: at(R * 0.42), size: sp, rot: rot((a * 180) / Math.PI), mat: 'gearBrass', bevel: 0.03 });
     }
   }
   movers.push({ type: 'rotate', pos, axis, speed, blocks });

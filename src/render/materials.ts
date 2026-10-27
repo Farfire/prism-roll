@@ -50,17 +50,19 @@ export const MATERIALS: Record<string, MatDef> = {
   grassGround: { tex: 'grass_path_2', tile: 5, color: '#e6f0c8', roughness: 1, macro: 0.3 },
   basalt: { tex: 'volcanic_rock_tiles', tile: 3, color: '#b8b8c0', roughness: 0.55, macro: 0.15, special: 'water' },
   slate: { tex: 'slate_floor', tile: 3.5, color: '#c8c0c0', roughness: 0.8, macro: 0.15 },
-  walnut: { tex: 'walnut_veneer', tile: 3, color: '#c08a5c', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, macro: 0.12 },
+  walnut: { tex: 'walnut_veneer', tile: 1.8, color: '#d49a66', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, macro: 0.12 },
   ice: { tex: 'Ice002', tile: 4, color: '#d6f2ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.6, special: 'ice', transmission: 0.55, clearcoat: 1, clearcoatRoughness: 0.05 },
   rubber: { tex: 'rubber_tiles', tile: 1.5, color: '#c85a3c', roughness: 0.75, normalScale: 0.4, special: 'rubber', macro: 0.05 },
   bumper: { tex: 'rubber_tiles', tile: 1.2, color: '#2c6f7a', roughness: 0.6, normalScale: 0.3, special: 'rubber' },
   boost: { tex: 'Metal048B', tile: 1.6, color: '#c79a52', metalness: 1, roughness: 1.4, roughMin: 0.12, special: 'boost', emissive: '#ffb347', emissiveIntensity: 7 },
-  danger: { tex: 'Marble016', tile: 3, color: '#3a3330', roughness: 2, roughMin: 0.3, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 6 },
+  danger: { tex: 'Marble016', tile: 3, color: '#2a2422', roughness: 2, roughMin: 0.22, special: 'danger', emissive: '#ff6a1a', emissiveIntensity: 5 },
   amethyst: { tex: 'Ice002', tile: 2.5, color: '#b896ff', roughness: 0.6, roughMin: 0.03, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#7440ff', emissiveIntensity: 1.6, macro: 0.1 },
   quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#5ad2ff', emissiveIntensity: 0.9, macro: 0.08 },
   windows: { tex: 'slate_floor', tile: 6, color: '#55565c', roughness: 0.9, macro: 0.2, special: 'windows', emissive: '#ffb36a', emissiveIntensity: 2.0, noShadow: true },
   wetSteel: { tex: 'Metal048A', tile: 2, color: '#3e434c', metalness: 1, roughness: 0.6, roughMin: 0.02, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
   roseGlass: { tile: 1, color: '#ffb48a', emissive: '#ff9a5c', emissiveIntensity: 2.6, roughness: 0.3, special: 'glow', noShadow: true },
+  gearBrass: { tex: 'Metal048B', tile: 2.4, color: '#c99a58', metalness: 1, roughness: 0.75, roughMin: 0.05, normalScale: 0.8, macro: 0.1, envIntensity: 1.9 },
+  cathedralStone: { tex: 'Marble012', tile: 5, color: '#e9dcc8', roughness: 3, roughMin: 0.5, normalScale: 1.2, macro: 0.2 },
   glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
 };
 
@@ -171,7 +173,7 @@ ${special === 'rubber' ? `
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   {
     float stripe = smoothstep(0.45, 0.5, abs(fract((vPrWorld.x + vPrWorld.z) * 0.6 + uTime * 0.3) - 0.5));
-    totalEmissiveRadiance *= (0.35 + 0.65 * stripe) * (0.8 + 0.2 * sin(uTime * 4.0));
+    totalEmissiveRadiance *= (0.012 + 0.988 * stripe) * (0.8 + 0.2 * sin(uTime * 4.0));
   }`);
     } else if (special === 'windows') {
       frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
