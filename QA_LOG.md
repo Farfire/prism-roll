@@ -139,5 +139,6 @@ Measured with forced GPU sync, looking down over the cloud sea: clouds cost 2.4 
 3. **Floating Gardens: a bird flying past the camera filled the screen** as a flat black polygon. Birds shrink away within 8–20 m of the camera. ✅
 4. **Rain City: purple mountains behind a city.** New scenery `skyline`: 200 distant towers (one merged mesh) with coarse lit-window lattices that sink into the rain haze with distance. The black blob beside the start camera was an unlit metal water tank: moved ahead onto the roof, concrete finish. ✅
 5. **Crystal Depths: a flat lavender disc behind the cavern walls** (the HDRI's below-horizon haze, seen through gaps from high cameras). `skyTint` now grades the whole visible backdrop (a deep night blue here), but not the IBL capture, so the course's light is unchanged (a first try that also tinted the IBL crushed the floor to black). ✅
-Open: Starfall's near mountain ring reads as flat dark cut-outs (more haze tried: no visible gain, reverted); Cathedral floor too dark.
+Open: Starfall's near mountain ring reads as flat dark cut-outs (more haze tried: no visible gain, reverted).
+6. **Clockwork Cathedral floor near-black in shade** (cold purple shadows). Fill 0.6 → 0.85 (ground key/fill ratio 3.4, above the 2.0 rule) and warmer, less crushed shadow grading: the walnut now reads with its grain while the window shafts still lead. ✅
 Perf (uncapped, full resolution, golden replay, 15 s): Red Canyon 13.21 → 13.29 ms, Rain City 12.53 → 12.37 ms (noise), Crystal Depths 12.48 ms. Headless 120 passed, E2E 29/29.
