@@ -85,6 +85,8 @@ export const crystalDepths: LevelDef = {
   index: 6,
   theme: {
     hdri: 'qwantani_night_puresky',
+    // a deep night sky through the sinkhole (the HDRI's hazy lavender read as a flat disc)
+    skyTint: '#4a4f8c',
     sunAzimuth: 205,
     sunElevation: 38,
     exposure: 0.8,

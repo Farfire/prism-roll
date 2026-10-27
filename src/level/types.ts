@@ -220,7 +220,7 @@ export interface ThemeDef {
   aurora?: number;
   /** Curved planet horizon below the sky (0–1). */
   limb?: number;
-  /** Multiplies the sky toward the zenith (e.g. a bluer sky over a hazy HDRI). */
+  /** Multiplies the visible sky backdrop, not its lighting (e.g. a bluer sky over a hazy HDRI). */
   skyTint?: string;
   scenery?: SceneryDef;
 }

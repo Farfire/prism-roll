@@ -182,8 +182,8 @@ void main() {
   // below the captured range: fade to the haze colour
   col = mix(col, uBelow, smoothstep(uLatBottom + 6.0, uLatBottom, lat));
   col *= uIntensity;
-  // optional grade toward the zenith (a hazy HDRI made bluer; the horizon keeps its own colour)
-  col *= mix(vec3(1.0), uTint, smoothstep(0.0, 0.45, d.y));
+  // optional backdrop grade (a hazy HDRI made bluer, a cavern's sky made night-dark), haze below included
+  col *= uTint;
   // analytic sun disk + glow (the HDRI's sun is clipped by the encoding)
   float cs = dot(d, uSunDir);
   float disk = smoothstep(0.99996, 0.99999, cs);
@@ -366,6 +366,9 @@ export class Sky {
     scene.add(mesh);
     const disk = this.skyMat.uniforms.uSunDisk.value;
     this.skyMat.uniforms.uSunDisk.value = 0;
+    // the sky grade is a backdrop look only: the light the sky gives keeps the HDRI's own level
+    const tint = (this.skyMat.uniforms.uTint.value as THREE.Color).clone();
+    (this.skyMat.uniforms.uTint.value as THREE.Color).setRGB(1, 1, 1);
     const prevScale = this.cloudScale;
     this.cloudScale = 1;
     const prevRT = renderer.getRenderTarget();
@@ -380,6 +383,7 @@ export class Sky {
     renderer.setRenderTarget(prevRT);
     this.cloudScale = prevScale;
     this.skyMat.uniforms.uSunDisk.value = disk;
+    (this.skyMat.uniforms.uTint.value as THREE.Color).copy(tint);
     return rt;
   }
 
