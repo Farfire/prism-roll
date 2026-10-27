@@ -220,11 +220,14 @@ export class Items {
     for (const pu of def.powerups ?? []) {
       const g = new THREE.Group();
       g.position.set(...pu.pos);
-      g.add(powerupMesh(pu.type));
+      const icon = powerupMesh(pu.type);
+      icon.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) this.disposables.push(m.geometry, m.material as THREE.Material); });
+      g.add(icon);
       const col = POWERUP_COLORS[pu.type];
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: new THREE.Color(col).multiplyScalar(1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
       halo.scale.setScalar(1.8);
       g.add(halo);
+      this.disposables.push(halo.material);
       this.powerups.push({ group: g, type: pu.type });
       this.group.add(g);
     }

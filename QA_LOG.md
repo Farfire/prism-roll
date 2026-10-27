@@ -52,3 +52,9 @@ Per level: Floating Gardens now has wind-swept instanced grass on every grass-to
 
 ## 2026-10-27 — Fuzz
 `tests/sim/fuzz-levels.test.ts`: seeded random input on every level, checking for exceptions, non-finite state and escapes past the bounds without a respawn. CI runs 300 s per level (about 6 s total). The full 10,000 s per level (`PRISM_FUZZ_FULL=1`) passed in 95 s.
+
+## 2026-10-27 — 15-minute soak, remaining leaks
+`node tools/soak.mjs --minutes 15` (≈100 level loads): JS heap flat at 93 MB, programs flat, but textures grew by 2 per load and geometries by about 0.5 per load. A GL probe (wrapping `createTexture`/`deleteTexture` and recording creation stacks and dimensions per load) found the two textures:
+1. **The HDRI sky JPG (6144×1741).** `disposeLevelAssets()` freed it, but the old sky still drew one frame before the new theme replaced it, so three re-uploaded it into a GL texture nobody freed. Fix: `Sky.dispose()` also disposes its backdrop texture.
+2. **The PMREM three derives from the marble's reflection cube** (`WebGLCubeUVMaps`). It is freed only by the *texture's* dispose event, and `WebGLCubeRenderTarget.dispose()` doesn't fire that. Fix: `MarbleView.dispose()` also disposes `cubeRT.texture`.
+Also: the unused `env.hdr` was still downloaded and decoded on every level load (IBL comes from our own sky capture). It is no longer loaded.

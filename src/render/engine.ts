@@ -117,15 +117,12 @@ export class Engine {
     if (theme.sunColor) this.sunColor.set(theme.sunColor);
     else this.sunColor.setRGB(...meta.sunColor);
 
-    const [envHdr, skyTex] = await Promise.all([
-      this.assets.hdr(`hdri/${theme.hdri}/env.hdr`),
-      this.assets.texture(`hdri/${theme.hdri}/sky.jpg`, false, false),
-    ]);
+    // (IBL is captured from our own sky below, so the HDRI's env.hdr is not loaded)
+    const skyTex = await this.assets.texture(`hdri/${theme.hdri}/sky.jpg`, false, false);
     skyTex.wrapS = THREE.RepeatWrapping;
     skyTex.wrapT = THREE.ClampToEdgeWrapping;
     skyTex.anisotropy = 1;
     onProgress?.(0.1, 'Filtering the sky');
-    void envHdr;
     const envScale = meta.skyScale * (theme.envIntensity ?? 1);
 
     // Sky

@@ -390,6 +390,8 @@ export class LevelView {
   dispose(): void {
     for (const d of this.disposables) d.dispose();
     this.disposables.length = 0;
+    // instance matrix/colour buffers belong to the InstancedMesh, not its geometry
+    this.group.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
     this.group.clear();
   }
 }

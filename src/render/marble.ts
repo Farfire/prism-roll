@@ -122,6 +122,7 @@ export class MarbleView {
       const m = c as THREE.Mesh;
       m.geometry?.dispose();
       (m.material as THREE.Material)?.dispose();
+      if ((c as THREE.InstancedMesh).isInstancedMesh) (c as THREE.InstancedMesh).dispose();
     }
     const r = PHYS.radius;
     const env = this.cubeRT.texture;
@@ -320,8 +321,14 @@ export class MarbleView {
 
   dispose(): void {
     this.cubeRT.dispose();
+    // the PMREM that three derives from a cube envMap is freed only by the texture's own dispose event
+    this.cubeRT.texture.dispose();
     for (const d of this.disposables) d.dispose();
-    this.inner.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.inner.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    });
     this.shell?.geometry.dispose();
     this.shellMat?.dispose();
   }

@@ -1,6 +1,6 @@
 import type { LevelDef, Piece, MoverSpec } from '../level/types';
 
-// Clockwork Cathedral — a roofless nave of pale stone and polished walnut, where brass gears the size
+// Clockwork Cathedral — a vaulted nave of pale stone and polished walnut, where brass gears the size
 // of houses turn behind tall windows and shafts of light cut through the dust. Timing matters:
 // a shuttle platform, a sweeping arm, crushing pistons and collapsing floor tiles.
 // Skill shortcut: a narrow brass rail along the left wall skips the sweeper hall.
@@ -15,6 +15,23 @@ for (const x of [-10.5, 10.5]) {
     pieces.push({ kind: 'block', pos: [x, 17.5, z - 9.5], size: [1.6, 3, 3], mat: 'sandstoneBlocks', bevel: 0.1 });
   }
 }
+// Vaulted roof: a diaphragm arch over each wall pier, a ceiling on top. Between the arches and the
+// wall tops a clerestory gap stays open, so the interior is lit only through windows.
+for (let z = 2; z > -112; z -= 11) {
+  pieces.push({ kind: 'arch', pos: [0, 12, z], span: 19.4, height: 10.5, thickness: 1.2, pier: 1.4, mat: 'sandstoneBlocks' });
+}
+pieces.push({ kind: 'block', pos: [0, 23, -54.5], size: [22.2, 1, 125], mat: 'walnut', bevel: 0.1 });
+// End wall with a rose window behind the great gear
+pieces.push({ kind: 'block', pos: [0, 6, -117], size: [22.6, 34, 1.6], mat: 'sandstoneBlocks', bevel: 0.1 });
+// tracery: 12 petals, an inner rosette of 12 short panes and a brass rim of 24 segments
+for (let i = 0; i < 24; i++) {
+  const a = (i / 24) * 360, r = (a * Math.PI) / 180;
+  pieces.push({ kind: 'block', pos: [Math.cos(r) * 5.6, 15 + Math.sin(r) * 5.6, -116.0], size: [0.35, 1.55, 0.35], rot: [0, 0, a], mat: 'brass' });
+  if (i % 2) continue;
+  pieces.push({ kind: 'block', pos: [Math.cos(r) * 3.7, 15 + Math.sin(r) * 3.7, -116.1], size: [2.5, 1.0, 0.15], rot: [0, 0, a], mat: 'roseGlass' });
+  pieces.push({ kind: 'block', pos: [Math.cos(r) * 1.4, 15 + Math.sin(r) * 1.4, -116.1], size: [1.1, 0.5, 0.15], rot: [0, 0, a], mat: 'roseGlass' });
+}
+
 // Floor under the nave: a deep dark well (the fall), with a few cross-beams for scale
 for (let z = -12; z > -110; z -= 18) pieces.push({ kind: 'block', pos: [0, -9, z], size: [19.4, 1.2, 1.4], mat: 'walnut', bevel: 0.1 });
 
@@ -81,7 +98,7 @@ const gear = (pos: [number, number, number], axis: [number, number, number], R: 
 gear([-15.5, 8, -20], [1, 0, 0], 7, 24, 9, 1.2);
 gear([15.5, 6, -46], [1, 0, 0], 6, 18, -12, 1.2);
 gear([-15.5, 10, -74], [1, 0, 0], 8, 24, 7, 1.2);
-gear([0, 14, -112], [0, 0, 1], 9, 30, 6, 1.4);
+gear([0, 12.5, -112], [0, 0, 1], 8.5, 30, 6, 1.4);
 
 export const clockworkCathedral: LevelDef = {
   id: 'clockwork-cathedral',
@@ -95,7 +112,7 @@ export const clockworkCathedral: LevelDef = {
     exposure: 1.0,
     sunIntensity: 4.6,
     sunColor: '#ffd29a',
-    envIntensity: 1.1,
+    envIntensity: 0.6,
     fogColor: '#c9a27a',
     fogDensity: 0.0012,
     fogHeight: -4,
@@ -147,7 +164,7 @@ export const clockworkCathedral: LevelDef = {
     { name: 'marble', pos: [0.75, 0.42, 3.9], look: [0, 0.22, 3.0] },
     { name: 'sweeper', pos: [6, 4, -30], look: [0, 0, -42] },
     { name: 'pistons', pos: [3.5, 2.2, -45], look: [0, 1, -62] },
-    { name: 'overview', pos: [0, 24, 12], look: [0, -2, -50] },
+    { name: 'overview', pos: [0, 15, 10], look: [0, -2, -50] },
     { name: 'tiles', pos: [4, 2.5, -69], look: [0, -0.5, -88] },
     { name: 'finish', pos: [-6, 4, -84], look: [0, 3, -108] },
   ],

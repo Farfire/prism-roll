@@ -60,6 +60,7 @@ export const MATERIALS: Record<string, MatDef> = {
   quartz: { tex: 'Ice002', tile: 2.5, color: '#e8f4ff', roughness: 0.6, roughMin: 0.02, normalScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#5ad2ff', emissiveIntensity: 0.9, macro: 0.08 },
   windows: { tex: 'slate_floor', tile: 6, color: '#55565c', roughness: 0.9, macro: 0.2, special: 'windows', emissive: '#ffb36a', emissiveIntensity: 2.0, noShadow: true },
   wetSteel: { tex: 'Metal048A', tile: 2, color: '#3e434c', metalness: 1, roughness: 0.6, roughMin: 0.02, normalScale: 0.5, macro: 0.1, envIntensity: 1.2 },
+  roseGlass: { tile: 1, color: '#ffb48a', emissive: '#ff9a5c', emissiveIntensity: 2.6, roughness: 0.3, special: 'glow', noShadow: true },
   glowGold: { tile: 1, color: '#ffd28a', emissive: '#ffc370', emissiveIntensity: 12, roughness: 0.4, special: 'glow' },
 };
 
@@ -124,6 +125,21 @@ ${special === 'rubber' ? `
     diffuseColor.rgb *= mix(1.0, 0.9 + 0.2 * pr_hash(sid + 7.3), prUp);
     diffuseColor.rgb *= 1.0 - grout * 0.6 - bevel * 0.08;` : ''}
   }` : ''}`);
+    if (special !== 'glow' && special !== 'windows') {
+      // lit chamfer: bevels are smooth-normal strips of radius 0.05–0.1, so their curvature (normal
+      // change per unit length) is far above any track profile's; brighten and polish them so edges
+      // catch the light. Fades once the strip is smaller than a pixel.
+      frag = frag.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+#ifndef FLAT_SHADED
+  {
+    float prPix = length(fwidth(vViewPosition));
+    float prK = length(fwidth(vNormal)) / max(prPix, 1e-5);
+    float prEdge = smoothstep(3.0, 7.0, prK) * (1.0 - smoothstep(0.03, 0.12, prPix));
+    diffuseColor.rgb *= 1.0 + prEdge * 0.22;
+    roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, prEdge);
+  }
+#endif`);
+    }
     if (def.roughMin) {
       frag = frag.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor = clamp(roughnessFactor + ${def.roughMin.toFixed(3)}, 0.0, 1.0);`);
