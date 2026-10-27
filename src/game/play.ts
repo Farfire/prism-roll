@@ -6,7 +6,8 @@ import type { Engine } from '../render/engine';
 import { compileLevel, type CompiledLevel } from '../level/compile';
 import type { LevelDef } from '../level/types';
 import { LevelView } from '../render/levelview';
-import { Items, makePlaque } from '../render/items';
+import { Items, makePlaque, gemColor } from '../render/items';
+import { Vfx } from '../render/vfx';
 import { MarbleView, SKINS, type SkinId } from '../render/marble';
 import { GameSession, GameInput, emptyGameInput, quantizeInput, COUNTDOWN_TICKS, FEATHER_TICKS, FREEZE_TICKS } from './session';
 import { FixedStepper } from '../physics/step';
@@ -21,6 +22,12 @@ export interface PlayHooks {
   onEvent?: (type: string, data: Record<string, unknown>) => void;
   onFinish?: (time: number, replay: Replay) => void;
 }
+
+const PORTAL_LIVE = new THREE.Color('#ffd27a'), PORTAL_DORMANT = new THREE.Color('#6f8fb8');
+const _gc = new THREE.Color();
+const POWER_COL: Record<string, THREE.Color> = {
+  superJump: new THREE.Color('#7dff8a'), superSpeed: new THREE.Color('#ff9a3d'), featherFall: new THREE.Color('#bfe6ff'), timeFreeze: new THREE.Color('#b98cff'),
+};
 
 export class Play {
   level!: CompiledLevel;
@@ -57,6 +64,14 @@ export class Play {
   private disposed = false;
   respawnFade = 0;
   ghost: Ghost | null = null;
+  vfx!: Vfx;
+  private up = new THREE.Vector3();
+  private trailColor = new THREE.Color();
+  private evN = new THREE.Vector3();
+  private evV = new THREE.Vector3();
+  private boostT = 0;
+  /** Called with audio-relevant events (sounds are owned by the app). */
+  onSound: ((type: string, a: number, b: number, pos: THREE.Vector3 | null) => void) | null = null;
   /** Main-menu background: the sim is frozen and the camera slowly orbits the start. */
   menuOrbit = false;
   private orbitT = 0;
@@ -88,6 +103,9 @@ export class Play {
       e.scene.add(p);
       this.extra.push(p);
     }
+    this.vfx = new Vfx(e.quality.particles);
+    this.vfx.setTheme(def.theme, e.sunColor, new THREE.Color(def.theme.fogColor).multiplyScalar(0.55));
+    e.scene.add(this.vfx.group);
     this.marble = new MarbleView(e.quality.cubeRes);
     this.marble.cubeEvery = e.quality.cubeEvery;
     this.marble.setSkin(this.skin);
@@ -245,6 +263,16 @@ export class Play {
       this.marble.update(this.renderP, this.renderQ, null, e.sunDir, e.time);
     }
     this.items.update(e.time, dt, s.gems, s.powerups, s.allGems, s.checkpoint.index, e.cam.camera.position);
+    if (!this.menuOrbit) {
+      this.up.copy(this.grav).multiplyScalar(-1);
+      this.trailColor.set(SKINS.find((k) => k.id === this.skin)?.color ?? '#ffb14a');
+      this.boostT = Math.max(0, this.boostT - dt);
+      const vdt = this.paused ? 0 : dt * this.timeScale;
+      this.vfx.update(vdt, this.renderP, this.vel, this.up, m.grounded, m.groundSurf, this.trailColor, this.boostT > 0, e.cam.camera.position);
+      this.vfx.portal(vdt, this.items.finishPos, s.allGems ? PORTAL_LIVE : PORTAL_DORMANT, s.allGems ? 1 : 0);
+    }
+    this.respawnFade = Math.max(0, this.respawnFade - dt * 2.5);
+    this.hud.setFade(this.respawnFade);
     e.updateLighting(this.renderP);
 
     // HUD
@@ -293,20 +321,42 @@ export class Play {
     const s = this.session;
     for (const ev of s.events) {
       switch (ev.type) {
-        case 'go': this.hud.big('GO!', true, 700); break;
+        case 'go': this.hud.big('GO!', true, 700); this.onSound?.('go', 0, 0, null); break;
+        case 'countdown': if (this.intro < 0 && !this.menuOrbit) this.onSound?.('countdown', ev.index, 0, null); break;
+        case 'powerup': this.onSound?.('powerup', 0, 0, this.evN.set(...ev.pos)); break;
+        case 'usePowerup': {
+          const m = s.marble;
+          const col = POWER_COL[ev.power ?? 'superJump'];
+          this.vfx.power(m.p.x, m.p.y, m.p.z, col, ev.power === 'superJump');
+          this.onSound?.('usePowerup', 0, 0, null);
+          break;
+        }
+        case 'powerupEnd': this.onSound?.('powerupEnd', 0, 0, null); break;
         case 'gem': {
           const left = s.gems.length - s.gemCount;
           this.hud.toast(left > 0 ? `Gem collected — <b>${left}</b> to go` : '<b>All gems!</b> The portal is open');
+          this.vfx.gem(ev.pos[0], ev.pos[1], ev.pos[2], _gc.set(gemColor(ev.index)));
+          this.hud.floatText('+1');
+          this.onSound?.('gem', s.gemCount, left, this.evN.set(...ev.pos));
           break;
         }
-        case 'checkpoint': this.hud.toast('<b>Checkpoint</b>'); break;
+        case 'checkpoint':
+          this.hud.toast('<b>Checkpoint</b>');
+          this.vfx.checkpoint(ev.pos[0], ev.pos[1], ev.pos[2]);
+          this.onSound?.('checkpoint', 0, 0, this.evN.set(...ev.pos));
+          break;
         case 'respawn': {
           const m = s.marble;
           this.engine.cam.snap(new THREE.Vector3(m.p.x, m.p.y, m.p.z), s.respawnYaw, new THREE.Vector3(m.g.x, m.g.y, m.g.z));
           this.respawnFade = 1;
+          this.vfx.respawn(m.p.x, m.p.y, m.p.z, this.trailColor);
+          this.onSound?.('respawn', 0, 0, null);
           break;
         }
         case 'finish': {
+          const f = this.level.def.finish.pos;
+          this.vfx.finish(f[0], f[1], f[2]);
+          this.onSound?.('finish', 0, 0, null);
           this.hooks.onFinish?.(s.time, this.recorder.finish(s.time, s.timerTicks));
           break;
         }
@@ -316,6 +366,24 @@ export class Play {
     for (let i = 0; i < s.marble.eventCount; i++) {
       const me = s.marble.events[i];
       if (me.type === 'impact' && me.speed > 8 && me.ny > 0.5) this.engine.cam.landingShake(me.speed);
+      this.evN.set(me.nx, me.ny, me.nz);
+      const upDot = -(me.nx * s.marble.g.x + me.ny * s.marble.g.y + me.nz * s.marble.g.z);
+      if (me.type === 'impact' || me.type === 'bounce') {
+        if (upDot > 0.5 && me.speed > 4) this.vfx.landing(me.px, me.py, me.pz, this.evN, me.speed, me.surf);
+        else if (upDot <= 0.5 && me.speed > 5) {
+          this.evV.set(s.marble.v.x, s.marble.v.y, s.marble.v.z);
+          this.vfx.scrape(me.px, me.py, me.pz, this.evN, this.evV, me.speed);
+        }
+        this.onSound?.(me.type, me.speed, me.surf, null);
+      } else if (me.type === 'jump') {
+        this.vfx.jump(me.px, me.py, me.pz, this.evN);
+        this.onSound?.('jump', 0, 0, null);
+      } else if (me.type === 'boost') {
+        this.evV.set(s.marble.v.x, s.marble.v.y, s.marble.v.z).normalize();
+        this.vfx.boost(me.px, me.py, me.pz, this.evV, this.evN);
+        this.boostT = 0.6;
+        this.onSound?.('boost', 0, 0, null);
+      } else this.onSound?.(me.type, me.speed, me.surf, null);
       this.hooks.onEvent?.(`marble:${me.type}`, { ...me });
     }
   }
@@ -336,6 +404,8 @@ export class Play {
     const e = this.engine;
     e.scene.remove(this.view.group, this.items.group, this.marble.group, this.marble.shadow, this.marble.caustic, ...this.extra);
     this.setGhost(null);
+    e.scene.remove(this.vfx.group);
+    this.vfx.dispose();
     this.view.dispose();
     this.items.dispose();
     this.marble.dispose();

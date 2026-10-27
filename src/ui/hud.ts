@@ -39,6 +39,9 @@ export class Hud {
   private toastEl: HTMLDivElement;
   private hint: HTMLDivElement;
   private replayTag: HTMLDivElement;
+  private fadeEl: HTMLDivElement;
+  private floatEl: HTMLDivElement;
+  private lastFade = -1;
   readonly fps: HTMLDivElement;
   readonly debug: HTMLDivElement;
   private lastTime = '';
@@ -59,6 +62,8 @@ export class Hud {
     this.center = el('div', 'hud-center', this.root);
     this.toastEl = el('div', 'toast glass', this.root);
     this.hint = el('div', 'hud-hint', this.root);
+    this.fadeEl = el('div', 'fade-white', parent);
+    this.floatEl = el('div', 'hud-float', this.root);
     this.replayTag = el('div', 'hud-replay glass hidden', this.root, '<i></i>Replay<span>Esc to exit</span>');
     this.fps = el('div', 'glass hidden', parent);
     this.fps.id = 'fps';
@@ -121,6 +126,21 @@ export class Hud {
     this.toastEl.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
+  }
+
+  /** White respawn flash (0..1). */
+  setFade(f: number): void {
+    const q = Math.round(f * 100) / 100;
+    if (q === this.lastFade) return;
+    this.lastFade = q;
+    this.fadeEl.style.opacity = String(q * q * 0.85);
+  }
+
+  floatText(text: string): void {
+    this.floatEl.textContent = text;
+    this.floatEl.classList.remove('go');
+    void this.floatEl.offsetWidth;
+    this.floatEl.classList.add('go');
   }
 
   setReplay(on: boolean): void {
