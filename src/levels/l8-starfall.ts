@@ -72,7 +72,7 @@ export const starfall: LevelDef = {
     exposure: 1.0,
     sunIntensity: 3.4,
     sunColor: '#ffae84',
-    envIntensity: 0.65,
+    envIntensity: 0.38,
     fogColor: '#2b2d5c',
     fogDensity: 0.0005,
     fogHeight: -12,

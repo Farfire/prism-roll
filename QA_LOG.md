@@ -58,3 +58,17 @@ Per level: Floating Gardens now has wind-swept instanced grass on every grass-to
 1. **The HDRI sky JPG (6144×1741).** `disposeLevelAssets()` freed it, but the old sky still drew one frame before the new theme replaced it, so three re-uploaded it into a GL texture nobody freed. Fix: `Sky.dispose()` also disposes its backdrop texture.
 2. **The PMREM three derives from the marble's reflection cube** (`WebGLCubeUVMaps`). It is freed only by the *texture's* dispose event, and `WebGLCubeRenderTarget.dispose()` doesn't fire that. Fix: `MarbleView.dispose()` also disposes `cubeRT.texture`.
 Also: the unused `env.hdr` was still downloaded and decoded on every level load (IBL comes from our own sky capture). It is no longer loaded.
+
+## 2026-10-27 — Art-director review #3 (subagent, all 8 levels), polish pass 2
+A fresh-context reviewer looked at all 61 High shots. Verdicts: Golden Causeway passes the store-page bar. Dawn Atelier, Floating Gardens and Clockwork Cathedral are "almost". Red Canyon, Crystal Depths, Rain City and Starfall are "no", and the last three still read as tech demos. Ranked findings, and what was done:
+1. **Crystal Depths isn't a cavern** (open sky, blown-out sun, a visibly tiled cloud plane). Done: a roof of overlapping slate rock masses with stalactites, no cloud sea, denser dark-violet fog, the key light moved behind the player (its in-scatter glowed straight ahead). ✅
+2. **Rain City: no rain, nothing wet.** Done: rain density ×2.3 with longer, brighter streaks; basalt is wet (wider puddles, roughness ×0.6) and puddles pick up a streaked warm/cool city glow at grazing angles (fake reflection); a real night sky. ✅ Open: neon signs, building detail (ledges, tanks, antennas), steam vents.
+3. **Starfall shows no night sky** (washed out on the overcast HDRI). Done: the night HDRI, sky ×0.38, aurora 1.0, a low dusk key light. ✅ Open: a curved planet limb on the horizon.
+   *Root cause for 2 and 3:* the sky decode normalizes every HDRI to a similar brightness, so night skies need `envIntensity` around 0.2–0.4.
+4. **Faceted low-poly background mountains**: open.
+5. **Stretched textures on rock undersides**: open (triplanar).
+6. **Cathedral materials** (brick walls, flat walnut, cardboard gear): open.
+7. **The marble reflects the same blobs everywhere**: open (check the cube camera's layers and envMap intensity).
+8. **Floating Gardens lacks lushness** (no trees, waterfalls or birds): open.
+9. **Red Canyon has no enclosing canyon**: open.
+10. **Marble floors read as wood grain**: open (a different marble texture, per-tile rotation).

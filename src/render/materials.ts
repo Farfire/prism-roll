@@ -193,9 +193,19 @@ ${special === 'rubber' ? `
       // wet stone: puddle mask lowers roughness and darkens albedo
       frag = frag.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   {
-    float puddle = smoothstep(0.52, 0.62, pr_fbm(vPrWorld.xz * 0.18));
-    roughnessFactor = mix(roughnessFactor, 0.04, puddle);
-    diffuseColor.rgb *= mix(1.0, 0.55, puddle);
+    float puddle = smoothstep(0.44, 0.56, pr_fbm(vPrWorld.xz * 0.18));
+    roughnessFactor = mix(roughnessFactor * 0.6, 0.03, puddle);
+    diffuseColor.rgb *= mix(0.8, 0.45, puddle);
+  }`);
+      // puddles mirror the lit city at grazing angles: warm window light and a few cool signs,
+      // broken into vertical streaks the way wet ground smears reflections
+      frag = frag.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    float puddle = smoothstep(0.44, 0.56, pr_fbm(vPrWorld.xz * 0.18));
+    float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+    float streak = pr_noise(vec2(vPrWorld.x * 0.9 + vPrWorld.z * 0.6, vPrWorld.y * 0.05 + 0.3) * 1.7);
+    vec3 city = mix(vec3(1.0, 0.55, 0.22), vec3(0.35, 0.6, 1.0), step(0.78, pr_hash(floor(vPrWorld.xz * 0.25))));
+    totalEmissiveRadiance += city * puddle * fres * (0.25 + 0.75 * streak * streak) * 0.9;
   }`);
     }
     shader.fragmentShader = frag;
