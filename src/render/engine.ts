@@ -159,9 +159,9 @@ export class Engine {
     this.sunMesh.updateMatrixWorld();
 
     // Post
-    this.post?.dispose();
+    // built once and re-themed per level (its effects own lookup/noise textures that leak if rebuilt)
     const q = this.quality;
-    this.post = new PostChain(this.renderer, this.scene, this.cam.camera, this.sunMesh, {
+    this.post ??= new PostChain(this.renderer, this.scene, this.cam.camera, this.sunMesh, {
       ao: q.ao, aoHalfRes: q.aoHalfRes, godrays: q.godrays, bloom: q.bloom, smaa: q.smaa, grain: q.grain,
     });
     this.post.setTheme(theme, this.sunDir, this.sunColor.clone().multiplyScalar(0.9));
@@ -169,7 +169,11 @@ export class Engine {
   }
 
   private setupSun(theme: ThemeDef): void {
-    if (this.csm) { this.csm.remove(); this.csm.dispose(); this.csm = null; }
+    if (this.csm) {
+      // the CSM addon's dispose() leaves each cascade's shadow map alive
+      for (const l of this.csm.lights) { l.shadow.map?.dispose(); l.shadow.mapPass?.dispose(); l.dispose(); }
+      this.csm.remove(); this.csm.dispose(); this.csm = null;
+    }
     if (this.sun) { this.scene.remove(this.sun, this.sun.target); this.sun.dispose(); this.sun = null; }
     const intensity = theme.sunIntensity ?? 4;
     const q = this.quality;

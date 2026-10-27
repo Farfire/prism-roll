@@ -319,6 +319,7 @@ export class MarbleView {
   dispose(): void {
     this.cubeRT.dispose();
     for (const d of this.disposables) d.dispose();
+    this.inner.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     this.shell?.geometry.dispose();
     this.shellMat?.dispose();
   }

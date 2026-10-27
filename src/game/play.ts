@@ -420,7 +420,14 @@ export class Play {
     this.view.dispose();
     this.items.dispose();
     this.marble.dispose();
-    for (const x of this.extra) x.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); } });
+    for (const x of this.extra) x.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      // plaque faces own their canvas texture and material (the frame material is shared)
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (mat.map) { mat.map.dispose(); mat.dispose(); }
+    });
     this.extra = [];
   }
 }

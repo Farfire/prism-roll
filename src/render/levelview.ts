@@ -270,6 +270,7 @@ export class LevelView {
       t.repeat.set(0.35, 0.35);
       t.needsUpdate = true;
       mat[k] = t;
+      this.disposables.push(t);
     }
     mat.color.set(mt.tint);
     if (near) mat.color.multiplyScalar(0.72);

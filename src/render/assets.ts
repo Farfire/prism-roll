@@ -90,6 +90,17 @@ export class AssetCache {
 
   dispose(): void {
     for (const o of this.owned) o.dispose();
+    for (const p of this.gltf.values()) {
+      void p.then((g) => g.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const) mat[k]?.dispose();
+          mat.dispose();
+        }
+      })).catch(() => undefined);
+    }
     this.owned.length = 0;
     this.tex.clear();
     this.gltf.clear();

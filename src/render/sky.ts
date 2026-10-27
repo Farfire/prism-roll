@@ -315,6 +315,8 @@ export class Sky {
 
   dispose(): void {
     this.rt.dispose();
+    (this.cloudMat.uniforms.uNoise.value as THREE.Texture | null)?.dispose();
+    this.cloudScene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
     this.cloudMat.dispose();
     this.skyMat.dispose();
     this.mesh.geometry.dispose();
