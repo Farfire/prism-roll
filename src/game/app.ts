@@ -392,7 +392,7 @@ export class App {
     let dt = (now - this.last) / 1000;
     this.last = now;
     if (this.fixedDt > 0) dt = this.fixedDt;
-    dt = Math.min(dt, 0.1);
+    dt = Math.max(0, Math.min(dt, 0.1)); // the first rAF timestamp can predate performance.now() at boot
     this.frameTimes.push(dt * 1000);
     if (this.frameTimes.length > 6000) this.frameTimes.shift();
     if (dt > 0.022 && this.spikeLog.length < 200) this.spikeLog.push({ ms: Math.round(dt * 1000), tick: this.play?.session.tick ?? -1, cpu: this.lastCpu });
