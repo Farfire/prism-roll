@@ -111,3 +111,17 @@ Fixes:
 - **Graphics panel (F2, or "Graphics panel" in the pause menu)**: docked right while the game keeps running. Live fps, avg/1%-low ms, render size, draws/tris, frame-time graph; presets; frame cap 30/60/120/max; dynamic resolution; a resolution slider; live switches for shadows, AO, god rays, bloom, clouds, marble reflections, grass, trees/waterfalls/birds, SMAA, grain/lens.
 - **Bug found**: the window's navigation guard also blocked `location.reload()`, so changing **Quality** in Settings never took effect until a restart. The guard now allows reloading the app's own page. Preset changes reload straight back into the same level with the panel open.
 - E2E 27/27 (new: the panel opens without pausing, switches apply live, a preset change reloads into the level).
+
+## 2026-10-27 — User playtest fixes
+Reported by the user after playing; each one now has a test, and the "similar issues" sweep is the new content audit (`tests/unit/audit.test.ts`).
+- **Ball reflected only the sky.** Root cause: three's CubeCamera orients its six face cameras only inside `update()`. We render faces manually (the marble reflection, and the sky capture for IBL), so every face looked the same way. Fixed in both places. This also made **all ambient lighting directional** (bright sky above, cloud sea below), which had been flat in every level. Grass is too heavy for the reflection pass, so the reflection camera sees a reflection-only lawn stand-in (layer 4).
+- **Reflection lagged 0.5–1 s.** 2 faces per frame on High plus a PMREM re-filter per full cycle: at most 3 frames behind. Measured cost: none (15.0 ms with or without).
+- **Gem buried in Red Canyon** (0.10 from the surface), plus two wall gems in Crystal Depths and Starfall at 0.20–0.25: moved out along the surface normal. The audit asserts ≥ 0.32 clearance for every gem.
+- **Boost arrows pointed the wrong way**: block pads used world XZ UVs, so the chevrons always pointed +Z. Pad top UVs now run along the push. The audit checks the push against the direction of travel.
+- **Trees had no collision**: trees, rock props and lamp posts get hidden colliders from the compiler. Lamp placement moved into the compiler so physics and visuals match. The audit checks every one.
+- **Garden stepping stones too hard**: 5×5 stones, 1.5 u gaps, gentler rises. Replay re-recorded at 24.20 s; par times updated.
+- **Controls too sensitive**: keyboard steering ramps in over about 0.2 s, like a stick, with a "Steering response" setting. The default mouse sensitivity is 0.75 (save v5 migrates the old default).
+- **Locked levels**: an "Unlock all courses" button in level select.
+- **Sharp mountain ridges**: soft-abs ridged noise (rounded crests).
+- **Clouds**: multiple-scattering approximation (no black cores), billowy tops, a softer horizon. Partial: still soft at 22% resolution. Higher resolution cost too much (61 fps); a temporal-accumulation rework is queued.
+E2E 29/29 (new: unlock all, steering ramp). Headless 120 passed.

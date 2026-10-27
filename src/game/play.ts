@@ -109,6 +109,7 @@ export class Play {
     e.scene.add(this.vfx.group);
     this.marble = new MarbleView(e.quality.cubeRes);
     this.marble.cubeEvery = e.quality.cubeEvery;
+    this.marble.facesPerFrame = e.quality.level >= 2 ? 2 : 1;
     this.marble.setSkin(this.skin);
     this.marble.setCausticColor(new THREE.Color(SKINS.find((s) => s.id === this.skin)?.color ?? '#ffb14a'));
     e.scene.add(this.marble.group, this.marble.shadow, this.marble.caustic);
@@ -196,7 +197,7 @@ export class Play {
       else Object.assign(gi, emptyGameInput());
       return gi;
     }
-    const [mx, my] = this.input.move();
+    const [mx, my] = this.input.moveSmoothed(1 / 240);
     gi.moveX = mx;
     gi.moveY = my;
     this.engine.cam.forward(this.fwd);

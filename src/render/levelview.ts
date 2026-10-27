@@ -272,6 +272,36 @@ export class LevelView {
     inst.name = 'grass';
     // main camera only: the marble's reflection cube (layer 0) would redraw every blade
     inst.layers.set(SCENERY_LAYER);
+    // ...so the reflection gets a stand-in instead: a patchy green lawn surface just above the
+    // ground, visible only to the reflection camera (REFLECT_ONLY_LAYER)
+    {
+      const P: number[] = [], C: number[] = [], I: number[] = [];
+      const N = 6;
+      for (const t of tops) {
+        const base = P.length / 3;
+        for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+          const x = t.x0 + ((t.x1 - t.x0) * i) / N, z = t.z0 + ((t.z1 - t.z0) * j) / N;
+          P.push(x, t.y + 0.03, z); // below the reflection camera's near plane (0.12) from a resting marble
+          const patch = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 2) * Math.sin(z * 0.8 + 1.3);
+          C.push(0.16 + 0.12 * patch, 0.32 + 0.18 * patch, 0.08 + 0.04 * patch);
+        }
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+          const a = base + j * (N + 1) + i;
+          I.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2);
+        }
+      }
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      pg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      pg.setIndex(I);
+      pg.computeVertexNormals();
+      const pm = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const proxy = new THREE.Mesh(pg, pm);
+      proxy.name = 'grass-reflection';
+      proxy.layers.set(REFLECT_ONLY_LAYER);
+      this.group.add(proxy);
+      this.disposables.push(pg, pm);
+    }
     this.group.add(inst);
     this.disposables.push(geo, mat);
   }
@@ -329,7 +359,9 @@ export class LevelView {
       const wx = x + fbm2(x * 0.0011, z * 0.0011) * 420, wz = z + fbm2(x * 0.0011 + 7.3, z * 0.0011 - 2.1) * 420;
       let a = 0, amp = 1, f = 1 / 900, tot = 0;
       for (let o = 0; o < octaves; o++) {
-        const n = 1 - Math.abs(noise2(wx * f, wz * f) * 2 - 1);
+        // rounded ridges: a soft |x| (sqrt(x²+k)) instead of a hard crease, softer on fine octaves
+        const u = noise2(wx * f, wz * f) * 2 - 1, k = 0.025 + o * 0.02;
+        const n = 1 - (Math.sqrt(u * u + k) - Math.sqrt(k)) / (Math.sqrt(1 + k) - Math.sqrt(k));
         a += n * n * amp * (o === 0 ? 1 : Math.min(1, a / tot * 1.4));
         tot += amp;
         amp *= 0.5; f *= 2.07;
@@ -760,6 +792,8 @@ export function defaultScenery(cloudTop: number): SceneryDef {
 
 /** Far scenery: seen by the main camera, skipped by the marble's reflection camera. */
 export const SCENERY_LAYER = 3;
+/** Seen only by the marble's reflection camera (cheap stand-ins for heavy main-view detail). */
+export const REFLECT_ONLY_LAYER = 4;
 
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();

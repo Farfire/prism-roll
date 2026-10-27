@@ -180,6 +180,34 @@ try {
     await app3.close();
   }
 }
+// Playtest regressions: unlock-all in level select, and keyboard steering that ramps in.
+{
+  const { app: app4, page: p4 } = await launch({ packaged: !dev, quality: 'low', width: 1280, height: 720 });
+  try {
+    await p4.waitForFunction(() => window.__prism?.state?.().loaded, null, { timeout: 120000 });
+    await p4.evaluate(() => window.__prism.menus.show('levels', true));
+    await frames(p4, 10);
+    const lockedBefore = await p4.evaluate(() => document.querySelectorAll('.level-card.locked').length);
+    await p4.getByText('Unlock all courses', { exact: true }).click();
+    await frames(p4, 10);
+    const lockedAfter = await p4.evaluate(() => document.querySelectorAll('.level-card.locked').length);
+    check('unlock all courses opens every level', lockedBefore > 0 && lockedAfter === 0, `${lockedBefore} -> ${lockedAfter}`);
+    // keyboard steering ramps in (not full deflection on the first tick)
+    const ramp = await p4.evaluate(() => {
+      const inp = window.__prism.input;
+      inp.down.add('KeyW');
+      const seq = [];
+      for (let i = 0; i < 60; i++) seq.push(inp.moveSmoothed(1 / 240)[1]);
+      inp.down.delete('KeyW');
+      return [seq[0], seq[59]];
+    });
+    check('keyboard steering ramps in smoothly', ramp[0] > 0 && ramp[0] < 0.1 && ramp[1] > 0.9, ramp.map((v) => v.toFixed(3)).join(' -> '));
+  } catch (e) {
+    check('playtest regressions run', false, String(e));
+  } finally {
+    await app4.close();
+  }
+}
 failed = results.some((r) => !r.ok);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed`);
 process.exit(failed ? 1 : 0);

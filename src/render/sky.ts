@@ -49,10 +49,12 @@ float density(vec3 p) {
   // billowy tops: coverage shrinks with height
   float shape = n.r * 0.85 + texture(uNoise, q * 0.31 + 0.37).b * 0.45;
   float cov = mix(uCoverage + 0.18, uCoverage - 0.22, h);
-  float d = clamp((shape - (1.0 - cov)) * 3.0, 0.0, 1.0);
-  // erode edges with high frequency detail
-  float detail = texture(uNoise, q * 3.7 + vec3(0.0, uTime * 0.004, 0.0)).g;
-  d = clamp(d - detail * 0.35 * (1.0 - d), 0.0, 1.0);
+  float d = clamp((shape - (1.0 - cov)) * 5.0, 0.0, 1.0); // steep ramp: defined cauliflower edges
+  // erode edges with high frequency detail: wispy (detail) at the base, billowy (1 - detail)
+  // toward the tops, so the sea reads as heaped cumulus rather than noise
+  float detail = texture(uNoise, q * 5.3 + vec3(0.0, uTime * 0.004, 0.0)).g;
+  detail = mix(detail, 1.0 - detail, smoothstep(0.15, 0.7, h));
+  d = clamp(d - detail * 0.55 * (1.0 - d * 0.6), 0.0, 1.0);
   // soft bottom fade and rounded top
   d *= smoothstep(0.0, 0.18, h) * smoothstep(1.0, 0.55, h);
   return d * uDensity;
@@ -97,11 +99,14 @@ void main() {
         float den = density(p);
         if (den > 0.002) {
           float ld = lightMarch(p);
-          float beer = exp(-ld * 0.055);
+          // multiple scattering (Hillaire's octave approximation): light that bounced around inside
+          // the cloud reaches deeper, so thick cores glow softly instead of going black
+          float beer = exp(-ld * 0.055) + 0.5 * exp(-ld * 0.055 * 0.25) + 0.25 * exp(-ld * 0.055 * 0.0625);
+          beer *= 0.62;
           float powder = 1.0 - exp(-den * 0.11 * dt * 2.0);
           float h = clamp((p.y - uBottom) / (uTop - uBottom), 0.0, 1.0);
           vec3 sunL = uSunColor * beer * mix(1.0, powder * 2.0, 0.35) * phase;
-          vec3 amb = uAmbient * mix(0.35, 1.05, h);
+          vec3 amb = uAmbient * mix(0.6, 1.15, h);
           vec3 S = (sunL + amb) * uCloudColor;
           float sigma = den * 0.055;
           float Tr = exp(-sigma * dt);
@@ -111,7 +116,7 @@ void main() {
         t += dt;
       }
       // aerial perspective: distant clouds fade into the horizon haze
-      float fog = 1.0 - exp(-t0 * 0.00045);
+      float fog = 1.0 - exp(-t0 * 0.0008);
       vec3 hazeCol = uHaze + uSunColor * pow(max(cosT, 0.0), 6.0) * 0.6;
       lum = mix(lum, hazeCol * (1.0 - T), fog);
       result = vec4(lum, T);
@@ -331,6 +336,9 @@ export class Sky {
   captureCube(renderer: THREE.WebGLRenderer, pos: THREE.Vector3, size = 256): THREE.WebGLCubeRenderTarget {
     const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
     const cc = new THREE.CubeCamera(1, 10, rt);
+    // faces are rendered one by one below, so orient the face cameras (CubeCamera.update would)
+    cc.coordinateSystem = renderer.coordinateSystem;
+    cc.updateCoordinateSystem();
     cc.position.copy(pos);
     cc.updateMatrixWorld(true);
     const scene = new THREE.Scene();

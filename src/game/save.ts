@@ -4,7 +4,7 @@
 
 import type { QualityName } from '../render/quality';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold' | 'diamond';
 export const MEDALS: Medal[] = ['none', 'bronze', 'silver', 'gold', 'diamond'];
@@ -21,6 +21,8 @@ export interface Settings {
   fov: number;
   mouseSensitivity: number;
   stickSensitivity: number;
+  /** Keyboard steering response (0.5 gentle – 2 snappy). */
+  steer: number;
   invertY: boolean;
   autoFollow: boolean;
   cameraShake: boolean;
@@ -35,7 +37,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  quality: 'high', resScale: 1, fpsCap: 0, fullscreen: false, fov: 80, mouseSensitivity: 1, stickSensitivity: 1, invertY: false,
+  quality: 'high', resScale: 1, fpsCap: 0, fullscreen: false, fov: 80, mouseSensitivity: 0.75, stickSensitivity: 1, steer: 1, invertY: false,
   autoFollow: false, cameraShake: true, motionBlur: true, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.8, showFps: true,
   showSpeed: false, dynamicRes: true, gfxOff: [], ghost: true, autoRepeatJump: false,
 };
@@ -94,6 +96,8 @@ export function migrateSave(raw: unknown): SaveData {
       };
     }
   }
+  // v5: calmer default mouse look (only if the player never changed it)
+  if (v < 5 && d.settings.mouseSensitivity === 1) d.settings.mouseSensitivity = 0.75;
   // v4 shows the FPS counter by default (it was off and easy to miss)
   if (v < 4) d.settings.showFps = true;
   if (!Array.isArray(d.settings.gfxOff)) d.settings.gfxOff = [];

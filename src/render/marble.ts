@@ -135,6 +135,8 @@ export class MarbleView {
   readonly caustic: THREE.Mesh;
   private frame = 0;
   cubeEvery = 2;
+  /** Cube faces re-rendered per frame (the full cube refreshes every 6 / facesPerFrame frames). */
+  facesPerFrame = 2;
   skin: SkinId = 'steel';
   private disposables: { dispose(): void }[] = [];
   private veins = veinTexture();
@@ -366,22 +368,32 @@ export class MarbleView {
     this.group.visible = false;
     const shadowAuto = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
+    // CubeCamera orients its six face cameras only inside update(); we render faces one at a time
+    // ourselves, so orient them once here (unoriented, every face looked the same way)
+    if (this.cubeCam.coordinateSystem !== renderer.coordinateSystem) {
+      this.cubeCam.coordinateSystem = renderer.coordinateSystem;
+      this.cubeCam.updateCoordinateSystem();
+    }
     this.cubeCam.position.copy(this.group.position);
     this.cubeCam.updateMatrixWorld(true);
     const cams = this.cubeCam.children as THREE.PerspectiveCamera[];
     const prevRT = renderer.getRenderTarget();
     const prevMip = renderer.autoClear;
-    const faces = force ? [0, 1, 2, 3, 4, 5] : [this.frame % 6];
+    const n = Math.max(1, Math.min(6, this.facesPerFrame));
+    const cycle = Math.ceil(6 / n), slot = this.frame % cycle;
+    const faces = force ? [0, 1, 2, 3, 4, 5] : Array.from({ length: n }, (_, k) => slot * n + k).filter((f) => f < 6);
     for (const f of faces) {
       const cam = cams[f];
       cam.layers.set(0); // course + items; mountains/far scenery live on layer 3
+      cam.layers.enable(4); // reflection-only stand-ins (the grass lawn)
       renderer.setRenderTarget(this.cubeRT, f);
       renderer.render(scene, cam);
     }
     renderer.setRenderTarget(prevRT);
     // three re-filters a render-target cube used as envMap (PMREM) only when asked; without this the
-    // marble samples the cube as it was at load. The filter is several passes in one frame, so it runs 4×/s at 120 fps to stay out of the frame-time tail.
-    if (force || this.frame % 30 === 0) this.cubeRT.texture.needsPMREMUpdate = true;
+    // marble samples the cube as it was at load. Once per completed cycle: at 2 faces per frame the
+    // reflection is at most 3 frames (25 ms at 120 fps) behind the world.
+    if (force || slot === cycle - 1) this.cubeRT.texture.needsPMREMUpdate = true;
     renderer.autoClear = prevMip;
     renderer.shadowMap.autoUpdate = shadowAuto;
     this.group.visible = true;

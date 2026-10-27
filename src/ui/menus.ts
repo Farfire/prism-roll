@@ -323,6 +323,7 @@ export class Menus {
     slider('Field of view', 'fov', 70, 100, 1, (x) => `${x}°`);
     slider('Mouse sensitivity', 'mouseSensitivity', 0.2, 3, 0.1, (x) => x.toFixed(1));
     slider('Stick sensitivity', 'stickSensitivity', 0.2, 3, 0.1, (x) => x.toFixed(1));
+    slider('Steering response (keys)', 'steer', 0.5, 2, 0.1, (x) => x.toFixed(1));
     toggle('Invert Y', 'invertY');
     toggle('Camera auto-follow', 'autoFollow');
     toggle('Camera shake', 'cameraShake');

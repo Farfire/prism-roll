@@ -24,6 +24,8 @@ export interface InputSettings {
   mouseSensitivity: number; // multiplier
   invertY: boolean;
   stickSensitivity: number;
+  /** Keyboard steering response: 1 = full roll input reached in ~0.2 s; higher is snappier. */
+  steer: number;
   keys: Record<Action, string[]>;
 }
 
@@ -38,7 +40,7 @@ function radial(x: number, y: number): [number, number] {
 }
 
 export class Input {
-  settings: InputSettings = { mouseSensitivity: 1, invertY: false, stickSensitivity: 1, keys: structuredClone(DEFAULT_KEYS) };
+  settings: InputSettings = { mouseSensitivity: 0.75, invertY: false, stickSensitivity: 1, steer: 1, keys: structuredClone(DEFAULT_KEYS) };
   private down = new Set<string>();
   private pressedQ = new Set<Action>();
   private mouseDX = 0;
@@ -181,6 +183,33 @@ export class Input {
       this.prevPad.set(key as unknown as number, active);
     };
     navEdge('su', sy < -0.6, 'up'); navEdge('sd', sy > 0.6, 'down'); navEdge('sl', sx < -0.6, 'left'); navEdge('sr', sx > 0.6, 'right');
+  }
+
+  private dirX = 0;
+  private dirY = 1;
+  private mag = 0;
+
+  /**
+   * Movement for one physics tick. Keys are digital, so they behave like a stick pushed over:
+   * magnitude ramps to full in ~0.2 s (steer 1), falls in ~0.08 s, and the direction turns over
+   * ~0.06 s instead of snapping. The stick is already analog and passes straight through.
+   */
+  moveSmoothed(dt: number): [number, number] {
+    const keys = this.isHeld('right') || this.isHeld('left') || this.isHeld('up') || this.isHeld('down');
+    const [tx, ty] = this.move();
+    if (!keys) {
+      if (Math.hypot(tx, ty) > 0.01) { this.mag = 0; return [tx, ty]; }
+      this.mag = Math.max(0, this.mag - dt / 0.08);
+      return [this.dirX * this.mag, this.dirY * this.mag];
+    }
+    if (this.mag < 0.05) { this.dirX = tx; this.dirY = ty; } // a fresh press starts in its own direction
+    const k = Math.min(1, dt / 0.06);
+    this.dirX += (tx - this.dirX) * k;
+    this.dirY += (ty - this.dirY) * k;
+    const l = Math.hypot(this.dirX, this.dirY) || 1;
+    this.dirX /= l; this.dirY /= l;
+    this.mag = Math.min(1, this.mag + (dt / 0.2) * Math.max(0.3, this.settings.steer));
+    return [this.dirX * this.mag, this.dirY * this.mag];
   }
 
   /** Movement vector: x = right, y = forward (−1..1), analog magnitude preserved. */

@@ -173,6 +173,7 @@ export class App {
     const st = this.save.settings;
     this.input.settings.mouseSensitivity = st.mouseSensitivity;
     this.input.settings.stickSensitivity = st.stickSensitivity;
+    this.input.settings.steer = st.steer;
     this.input.settings.invertY = st.invertY;
     this.engine.cam.settings.fov = st.fov;
     this.engine.cam.settings.autoFollow = st.autoFollow;

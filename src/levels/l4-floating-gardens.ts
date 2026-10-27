@@ -28,9 +28,10 @@ pieces.push({
 // Island 4 (top y = -3.5)
 island(0, -3.5, -81, 14, 14, 22, 87);
 // Stepping stones to the finish
-const stones: [number, number, number][] = [[0, -3.5, -93], [0, -3, -99.5], [0, -2.5, -106]];
+// (5×5 stones, 1.5 u gaps, gentle rises: a rhythm of short hops, not a precision test)
+const stones: [number, number, number][] = [[0, -3.4, -92.5], [0, -3.0, -99], [0, -2.5, -105.5]];
 stones.forEach(([x, y, z], i) => {
-  pieces.push({ kind: 'block', pos: [x, y - 0.5, z], size: [4, 1, 4], mat: 'mossRock', bevel: 0.2, topMat: 'grassGround' });
+  pieces.push({ kind: 'block', pos: [x, y - 0.5, z], size: [5, 1, 5], mat: 'mossRock', bevel: 0.2, topMat: 'grassGround' });
   pieces.push({ kind: 'spire', pos: [x, y - 0.95, z], radius: 2.2, depth: 6 + i, mat: 'rock', seed: 91 + i, rotY: i * 50 });
 });
 // Finish island
@@ -105,7 +106,7 @@ export const floatingGardens: LevelDef = {
     { pos: [-3.8, 7, -46.6], yaw: 22, title: 'Feather Fall', text: 'Glide far — or take the path' },
   ],
   killY: -26,
-  par: { diamond: 25.8, gold: 29.1, silver: 35.4 }, // clean autopilot golden replay 25.30 s × 1.02 / 1.15 / 1.4
+  par: { diamond: 24.7, gold: 27.8, silver: 33.9 }, // clean autopilot golden replay 24.20 s × 1.02 / 1.15 / 1.4
   autopilot: [
     { p: [0, 0, -6] },
     { p: [1.5, 0, -13], r: 0.6 },
@@ -124,11 +125,11 @@ export const floatingGardens: LevelDef = {
     { p: [-3, -3.5, -82], r: 0.6, speed: 0.6 },
     { p: [0, -3.5, -86], r: 0.6, speed: 0.4 },
     { p: [0, -3.5, -87.85], jump: true, speed: 0.34, r: 0.5 },
-    { p: [0, -3.5, -93], wait: 0.25, r: 0.5 },
-    { p: [0, -3.5, -94.6], jump: true, speed: 0.3, r: 0.5 },
-    { p: [0, -3, -99.5], wait: 0.25, r: 0.5 },
+    { p: [0, -3.4, -92.5], wait: 0.25, r: 0.5 },
+    { p: [0, -3.4, -94.6], jump: true, speed: 0.3, r: 0.5 },
+    { p: [0, -3, -99], wait: 0.25, r: 0.5 },
     { p: [0, -3, -101.1], jump: true, speed: 0.3, r: 0.5 },
-    { p: [0, -2.5, -106], wait: 0.25, r: 0.5 },
+    { p: [0, -2.5, -105.5], wait: 0.25, r: 0.5 },
     { p: [0, -2.5, -107.6], jump: true, speed: 0.3, r: 0.5 },
     { p: [0, -2, -116] },
   ],
