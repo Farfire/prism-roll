@@ -61,6 +61,23 @@ pieces.push({ kind: 'spire', pos: [0, -3.2, -126], radius: 6.6, depth: 24, mat: 
 cluster(-4.6, -2, -131.5, 6, 3.4, 'amethyst', 8);
 cluster(4.8, -2, -131, 6, 3.0, 'quartz', 9);
 
+// Cavern roof: overlapping rock masses (spires hang downward, so they read as a lumpy ceiling with
+// stalactites). Kept well above the course; tips near the centre line stop above y = 24.
+{
+  let seed = 101;
+  for (let x = -96; x <= 96; x += 32) {
+    for (let z = 50; z >= -200; z -= 30) {
+      const j = (seed * 37) % 11;
+      const centre = Math.abs(x) < 20;
+      pieces.push({ kind: 'spire', pos: [x + (j - 5), 52 + (j % 4) * 3, z + ((j * 7) % 9) - 4], radius: 21, depth: centre ? 14 + (j % 5) : 22 + j * 2, aspect: 0.8 + (j % 4) * 0.15, mat: 'slate', seed: seed++, rotY: j * 31 });
+    }
+  }
+  // a few long stalactites off the line of play
+  for (const [x, z, d] of [[-22, -20, 34], [24, -55, 30], [-26, -95, 38], [20, -122, 28], [-18, 10, 26]] as const) {
+    pieces.push({ kind: 'spire', pos: [x, 46, z], radius: 3.2, depth: d, aspect: 1.1, mat: 'slate', seed: seed++ });
+  }
+}
+
 export const crystalDepths: LevelDef = {
   id: 'crystal-depths',
   name: 'Crystal Depths',
@@ -68,17 +85,17 @@ export const crystalDepths: LevelDef = {
   index: 6,
   theme: {
     hdri: 'qwantani_night_puresky',
-    sunAzimuth: 30,
+    sunAzimuth: 205,
     sunElevation: 38,
     exposure: 0.8,
-    sunIntensity: 1.6,
+    sunIntensity: 2.0,
     sunColor: '#a9c2ff',
-    envIntensity: 1.4,
-    fogColor: '#1a1634',
-    fogDensity: 0.0016,
+    envIntensity: 0.55,
+    fogColor: '#140f2c',
+    fogDensity: 0.006,
     fogHeight: -6,
     fogFalloff: 0.02,
-    clouds: { height: -48, thickness: 40, coverage: 0.4, color: '#3c3478', density: 0.7 },
+    clouds: { height: -48, thickness: 40, coverage: 0, color: '#3c3478', density: 0.7 },
     grade: { lift: [0.005, -0.004, 0.03], gamma: [0.99, 0.98, 1.03], gain: [1.0, 0.97, 1.1], saturation: 1.15, contrast: 1.18, temperature: -0.3, shadows: [-0.01, -0.01, 0.05], highlights: [0.03, 0.0, 0.02] },
     accent: '#c3a6ff',
     music: 'crystal',
