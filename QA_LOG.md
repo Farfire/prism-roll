@@ -125,3 +125,9 @@ Reported by the user after playing; each one now has a test, and the "similar is
 - **Sharp mountain ridges**: soft-abs ridged noise (rounded crests).
 - **Clouds**: multiple-scattering approximation (no black cores), billowy tops, a softer horizon. Partial: still soft at 22% resolution. Higher resolution cost too much (61 fps); a temporal-accumulation rework is queued.
 E2E 29/29 (new: unlock all, steering ramp). Headless 120 passed.
+
+## 2026-10-27 — Cloud rework
+Measured with forced GPU sync, looking down over the cloud sea: clouds cost 2.4 ms (full frame 10.8 vs 8.4 ms off). The softness wasn't resolution: 22% → 40% looked the same.
+- **Cheaper march**: the coarse shape (2 fetches) decides empty space, which is strided at 1.6× with no detail fetch; the light march uses 3 single-fetch samples instead of 4 full density samples (12 → 3 fetches per lit sample). Same settings: 2.4 → 0.9 ms.
+- **The savings went to looks**: a mid-frequency billow octave (cauliflower lumps), a steeper edge ramp (crisp silhouettes), stronger sun extinction with multi-scatter octaves (lit tops, shaded flanks, no black cores), darker bases; resolution 40% High / 28% Medium / 50% Ultra.
+- Net: 2.7 ms on High, about the old cost, with distinct heaped cumulus. Fullscreen play with dynamic resolution: Golden Causeway 74–92 fps, Floating Gardens 85–105 fps.

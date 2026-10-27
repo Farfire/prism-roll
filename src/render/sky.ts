@@ -42,31 +42,41 @@ uniform float uFar;
 
 float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (4.0 * 3.14159 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 
-float density(vec3 p) {
-  float h = clamp((p.y - uBottom) / (uTop - uBottom), 0.0, 1.0);
-  vec3 q = p * 0.0021 + vec3(uTime * 0.0035, 0.0, uTime * 0.0021);
-  vec4 n = texture(uNoise, q);
-  // billowy tops: coverage shrinks with height
-  float shape = n.r * 0.85 + texture(uNoise, q * 0.31 + 0.37).b * 0.45;
+// Coarse shape only (2 fetches): used for empty-space skipping; the light march uses a 1-fetch
+// version of it. Full density adds the erosion detail fetch only where there is cloud.
+float shapeAt(vec3 q, float h) {
+  // large masses + a mid-frequency billow octave (the cauliflower lumps on each cloud)
+  float shape = texture(uNoise, q).r * 0.7 + texture(uNoise, q * 0.31 + 0.37).b * 0.45 + texture(uNoise, q * 2.3 + 0.61).r * 0.28 - 0.1;
   float cov = mix(uCoverage + 0.18, uCoverage - 0.22, h);
-  float d = clamp((shape - (1.0 - cov)) * 5.0, 0.0, 1.0); // steep ramp: defined cauliflower edges
+  return clamp((shape - (1.0 - cov)) * 8.0, 0.0, 1.0); // steep ramp: crisp silhouettes
+}
+vec3 cloudQ(vec3 p) { return p * 0.0021 + vec3(uTime * 0.0035, 0.0, uTime * 0.0021); }
+float heightFrac(vec3 p) { return clamp((p.y - uBottom) / (uTop - uBottom), 0.0, 1.0); }
+float heightFade(float h) { return smoothstep(0.0, 0.18, h) * smoothstep(1.0, 0.55, h); }
+
+float density(vec3 p, float coarse) {
+  float h = heightFrac(p);
+  float d = coarse;
   // erode edges with high frequency detail: wispy (detail) at the base, billowy (1 - detail)
   // toward the tops, so the sea reads as heaped cumulus rather than noise
-  float detail = texture(uNoise, q * 5.3 + vec3(0.0, uTime * 0.004, 0.0)).g;
+  float detail = texture(uNoise, cloudQ(p) * 5.3 + vec3(0.0, uTime * 0.004, 0.0)).g;
   detail = mix(detail, 1.0 - detail, smoothstep(0.15, 0.7, h));
   d = clamp(d - detail * 0.55 * (1.0 - d * 0.6), 0.0, 1.0);
-  // soft bottom fade and rounded top
-  d *= smoothstep(0.0, 0.18, h) * smoothstep(1.0, 0.55, h);
-  return d * uDensity;
+  return d * heightFade(h) * uDensity;
 }
 
+// optical depth toward the sun: 3 single-fetch samples (shape's main octave only)
 float lightMarch(vec3 p) {
   float acc = 0.0;
-  float stepL = (uTop - uBottom) * 0.22;
-  for (int i = 1; i <= 4; i++) {
-    acc += density(p + uSunDir * stepL * float(i) * float(i) * 0.5);
+  float stepL = (uTop - uBottom) * 0.28;
+  for (int i = 1; i <= 3; i++) {
+    vec3 s = p + uSunDir * stepL * float(i) * float(i) * 0.5;
+    float h = heightFrac(s);
+    float cov = mix(uCoverage + 0.18, uCoverage - 0.22, h);
+    float sh = clamp((texture(uNoise, cloudQ(s)).r * 1.15 - (1.0 - cov)) * 5.0, 0.0, 1.0);
+    acc += sh * heightFade(h);
   }
-  return acc * stepL * 0.9;
+  return acc * stepL * 0.9 * uDensity * 1.25;
 }
 
 void main() {
@@ -96,17 +106,21 @@ void main() {
       for (int i = 0; i < 96; i++) {
         if (i >= N || T < 0.02) break;
         vec3 p = uCamPos + d * t;
-        float den = density(p);
+        float h0 = heightFrac(p);
+        float shape = shapeAt(cloudQ(p), h0);
+        if (shape * heightFade(h0) <= 0.0) { t += dt * 1.6; continue; } // empty air: stride ahead, no detail fetch
+        float den = density(p, shape);
         if (den > 0.002) {
           float ld = lightMarch(p);
           // multiple scattering (Hillaire's octave approximation): light that bounced around inside
           // the cloud reaches deeper, so thick cores glow softly instead of going black
-          float beer = exp(-ld * 0.055) + 0.5 * exp(-ld * 0.055 * 0.25) + 0.25 * exp(-ld * 0.055 * 0.0625);
-          beer *= 0.62;
+          // (extinction toward the sun is strong so sunlit tops and shaded flanks separate)
+          float beer = exp(-ld * 0.11) + 0.45 * exp(-ld * 0.11 * 0.25) + 0.2 * exp(-ld * 0.11 * 0.0625);
+          beer *= 0.68;
           float powder = 1.0 - exp(-den * 0.11 * dt * 2.0);
           float h = clamp((p.y - uBottom) / (uTop - uBottom), 0.0, 1.0);
           vec3 sunL = uSunColor * beer * mix(1.0, powder * 2.0, 0.35) * phase;
-          vec3 amb = uAmbient * mix(0.6, 1.15, h);
+          vec3 amb = uAmbient * mix(0.42, 1.15, h * h * (3.0 - 2.0 * h));
           vec3 S = (sunL + amb) * uCloudColor;
           float sigma = den * 0.055;
           float Tr = exp(-sigma * dt);
