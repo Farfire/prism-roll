@@ -14,7 +14,7 @@ pieces.push({ kind: 'spire', pos: [0, -1.2, 1], radius: 6.4, depth: 30, aspect: 
 // Descending half-pipe
 pieces.push({
   kind: 'track', profile: 'halfpipe', points: [{ p: [0, 0, -4.5] }, { p: [0, -1.5, -18] }, { p: [0, -3, -32] }], width: 7, thickness: 0.8,
-  mat: 'redSandstone', lip: 'sandstone', lipHeight: 0.1, lipWidth: 0.5, underside: { kind: 'keel' },
+  mat: 'sandstone', lip: 'sandstone', lipHeight: 0.1, lipWidth: 0.5, underside: { kind: 'keel' },
 });
 pieces.push({ kind: 'spire', pos: [0, -4.2, -20], radius: 3.8, depth: 26, aspect: 2.4, mat: 'rock', seed: 63, rotY: 10 });
 
@@ -27,7 +27,7 @@ pieces.push({ kind: 'spire', pos: [0, -3.8, -36], radius: 3, depth: 14, aspect: 
 pieces.push({
   kind: 'track',
   points: [{ p: [0, -3, -38] }, { p: [0, -3.1, -46] }, { p: [3.5, -3.3, -54], bank: 16 }, { p: [11, -3.5, -59], bank: 18 }, { p: [20, -3.7, -60.5], bank: 8 }, { p: [27, -3.8, -60.5] }],
-  width: 5.5, mat: 'redSandstone', lip: 'sandstone', lipHeight: 0.35, lipWidth: 0.4, lipSides: 'left', underside: { kind: 'keel' },
+  width: 5.5, mat: 'sandstone', lip: 'sandstone', lipHeight: 0.35, lipWidth: 0.4, lipSides: 'left', underside: { kind: 'keel' },
 });
 pieces.push({ kind: 'spire', pos: [9, -4.6, -57], radius: 4, depth: 22, aspect: 2.2, mat: 'rock', seed: 67, rotY: 40 });
 // Shortcut stepping pillar inside the turn
@@ -36,13 +36,13 @@ pieces.push({ kind: 'spire', pos: [7, -4.4, -50], radius: 1.4, depth: 12, aspect
 
 // Boulder crossing (top y = -3.8)
 pieces.push({
-  kind: 'track', points: [{ p: [27, -3.8, -60.5] }, { p: [42, -3.8, -60.5] }, { p: [56, -3.8, -60.5] }], width: 6, mat: 'sandstone', lip: 'redSandstone', lipHeight: 0.25,
+  kind: 'track', points: [{ p: [27, -3.8, -60.5] }, { p: [42, -3.8, -60.5] }, { p: [56, -3.8, -60.5] }], width: 6, mat: 'sandstone', lip: 'sandstone', lipHeight: 0.25,
   underside: { kind: 'keel' },
 });
 // the chute the boulders come down (render + collision), aimed across the path
 pieces.push({
   kind: 'track', profile: 'halfpipe', points: [{ p: [41, 10, -88] }, { p: [41, 3, -76] }, { p: [41, -3.8, -64] }], width: 3.6, thickness: 0.6,
-  mat: 'canyonRock', lip: 'redSandstone', lipHeight: 0.1, lipWidth: 0.4, underside: { kind: 'keel' },
+  mat: 'canyonRock', lip: 'sandstone', lipHeight: 0.1, lipWidth: 0.4, underside: { kind: 'keel' },
 });
 for (const [phase, seed] of [[0, 1], [2.6, 2]] as const) {
   movers.push({
@@ -58,8 +58,8 @@ pieces.push({ kind: 'spire', pos: [59, -4.6, -60.5], radius: 3.6, depth: 20, asp
 pieces.push({ kind: 'block', pos: [79, -5.9, -60.5], size: [22, 1.2, 13], mat: 'sandstone', bevel: 0.06 });
 pieces.push({ kind: 'spire', pos: [79, -6.5, -60.5], radius: 10.6, depth: 36, aspect: 1.2, mat: 'rock', seed: 73 });
 // parapet at the far end: catches a hot boost landing
-pieces.push({ kind: 'block', pos: [90.6, -4.6, -60.5], size: [1.2, 1.6, 13], mat: 'redSandstone', bevel: 0.12 });
-for (const z of [-66, -55]) for (const x of [72, 86]) pieces.push({ kind: 'column', pos: [x, -5.3, z], height: 4.4, radius: 0.5, mat: 'redSandstone', capital: true });
+pieces.push({ kind: 'block', pos: [90.6, -4.6, -60.5], size: [1.2, 1.6, 13], mat: 'sandstone', bevel: 0.12 });
+for (const z of [-66, -55]) for (const x of [72, 86]) pieces.push({ kind: 'column', pos: [x, -5.3, z], height: 4.4, radius: 0.5, mat: 'sandstone', capital: true });
 
 export const redCanyon: LevelDef = {
   id: 'red-canyon',
@@ -86,7 +86,9 @@ export const redCanyon: LevelDef = {
     bloom: 0.5,
     godrays: 0.8,
     // canyon walls: a close ring of high ridges in red rock
-    scenery: { mountains: { distance: 120, depth: 420, base: -90, height: 420, mat: 'redSandstone', tint: '#b06a50', rotation: 0.4 } },
+    scenery: {
+      canyon: { path: [[0, 12], [0, -18], [7, -44], [28, -59], [60, -61], [92, -60]], offsets: [37, 17], base: -70, top: 26, mat: 'canyonRock', tint: '#d9926a', seed: 5 },
+      mountains: { distance: 120, depth: 420, base: -90, height: 420, mat: 'sandstone', tint: '#b06a50', rotation: 0.4 } },
   },
   start: { pos: [0, 0, 3], yaw: 0 },
   finish: { pos: [83, -5.3, -60.5] },

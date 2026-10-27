@@ -262,10 +262,11 @@ export class LevelView {
     const th = this.level.def.theme;
     const sc = th.scenery ?? defaultScenery(th.clouds.height);
     const mt = sc.mountains;
-    if (!mt) return;
+    if (!mt) { if (sc.canyon) await this.buildCanyon(sc.canyon); return; }
     // Two layers: the main far range, and a lower, nearer ridge line in front of it that reads
     // darker and less hazy, so the background has depth instead of one cut-out silhouette.
     await this.buildMountainRing(q, mt.distance, mt.depth, mt.base, mt.height, mt.rotation ?? 0, 0, mt);
+    if (sc.canyon) await this.buildCanyon(sc.canyon);
     await this.buildMountainRing(q, mt.distance * 0.52, mt.depth * 0.32, mt.base, mt.height * 0.36, (mt.rotation ?? 0) + 1.9, 913, mt);
   }
 
@@ -350,6 +351,72 @@ export class LevelView {
     mesh.castShadow = false;
     this.group.add(mesh);
     this.disposables.push(geo, mat);
+  }
+
+  /** Stratified cliff walls swept along a path: lean-back, ledges every few metres, eroded faces. */
+  private async buildCanyon(c: NonNullable<SceneryDef['canyon']>): Promise<void> {
+    const pts = c.path.map(([x, z]) => new THREE.Vector3(x, 0, z));
+    // run the walls well past both ends so the start and finish are framed too
+    const ext = (a: THREE.Vector3, b: THREE.Vector3) => a.clone().add(a.clone().sub(b).normalize().multiplyScalar(70));
+    pts.unshift(ext(pts[0], pts[1]));
+    pts.push(ext(pts[pts.length - 1], pts[pts.length - 2]));
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const len = curve.getLength();
+    const cols = Math.ceil(len / 2.2), rowH = 1.8;
+    const rows = Math.ceil((c.top - c.base) / rowH) + 1;
+    const seed = c.seed ?? 3;
+    const P = new THREE.Vector3(), T = new THREE.Vector3();
+    // path samples, to keep inner walls on tight turns from folding back across the path
+    const samples: THREE.Vector3[] = [];
+    for (let k = 0; k <= 200; k++) samples.push(curve.getPointAt(k / 200));
+    const clearance = (x: number, z: number) => { let m = Infinity; for (const s of samples) m = Math.min(m, (s.x - x) ** 2 + (s.z - z) ** 2); return Math.sqrt(m); };
+    for (let side = 0; side < 2; side++) {
+      const sgn = side === 0 ? -1 : 1, off = c.offsets[side];
+      const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+      const W = rows + 2; // + rim row + plateau row
+      for (let i = 0; i <= cols; i++) {
+        const u = i / cols, along = u * len;
+        curve.getPointAt(u, P);
+        curve.getTangentAt(u, T);
+        const nx = -T.z * sgn, nz = T.x * sgn; // horizontal normal pointing away from the path
+        for (let j = 0; j < W; j++) {
+          const h = Math.min(c.top, c.base + j * rowH);
+          const hr = h - c.base;
+          // strata: shelves every ~5.5 m (the band steps back, then a steep face), plus erosion
+          const band = hr / 5.5, fr = band - Math.floor(band);
+          const shelf = Math.floor(band) * 0.9 + smoothstep(0.7, 1.0, fr) * 0.9;
+          let d = hr * 0.12 + shelf + fbm2(along * 0.035 + seed, h * 0.05) * 9 + fbm2(along * 0.16 - seed, h * 0.22) * 2.2;
+          let y = h;
+          if (j === W - 2) { d += 1.5; y = c.top + 0.6; } // rounded rim
+          if (j === W - 1) { d += 60; y = c.top + 2 + fbm2(along * 0.02, seed) * 6; } // plateau beyond
+          let px = P.x + nx * (off + d), pz = P.z + nz * (off + d);
+          for (let it = 0; it < 12 && clearance(px, pz) < off; it++) { px += nx * 1.5; pz += nz * 1.5; }
+          pos.push(px, y, pz);
+          uv.push(along / 8, y / 8);
+          const v = 0.5 + 0.5 * smoothstep(c.base, c.top, y);
+          col.push(v, v * 0.97, v * 0.95);
+        }
+      }
+      for (let i = 0; i < cols; i++) for (let j = 0; j < W - 1; j++) {
+        const a = i * W + j, b = a + 1, cc = a + W, dd = cc + 1;
+        idx.push(a, cc, b, b, cc, dd); // the mirrored offset direction already flips side 0's orientation
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      const mat = (await this.mats.get(c.mat)).clone();
+      mat.color.set(c.tint);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'canyon';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      this.disposables.push(geo, mat);
+    }
   }
 
   private async buildProps(): Promise<void> {

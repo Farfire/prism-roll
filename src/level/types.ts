@@ -211,6 +211,11 @@ export interface ThemeDef {
 
 export interface SceneryDef {
   mountains?: { distance: number; depth: number; base: number; height: number; mat: string; tint: string; rotation?: number };
+  /**
+   * Cliff walls on both sides of a path (render-only, cast shadows): a stratified canyon. `path` is
+   * the canyon floor centre line in xz; `offsets` are the distances to the [left, right] walls.
+   */
+  canyon?: { path: [number, number][]; offsets: [number, number]; base: number; top: number; mat: string; tint: string; seed?: number };
 }
 
 export interface LevelDef {
