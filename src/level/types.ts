@@ -200,7 +200,7 @@ export interface ThemeDef {
   grade: { lift?: Vec3; gamma?: Vec3; gain?: Vec3; saturation?: number; contrast?: number; temperature?: number; shadows?: Vec3; highlights?: Vec3 };
   accent: string; // HUD accent colour
   music: string; // mood id
-  ambient: 'motes' | 'petals' | 'sand' | 'rain' | 'fireflies' | 'snow' | 'embers' | 'leaves';
+  ambient: 'motes' | 'petals' | 'sand' | 'rain' | 'fireflies' | 'snow' | 'embers' | 'leaves' | 'meteors';
   bloom?: number;
   godrays?: number;
   scenery?: SceneryDef;

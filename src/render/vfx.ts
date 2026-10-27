@@ -127,7 +127,19 @@ export class Vfx {
       const s = this.glow();
       const rad = 4 + R() * 16, a = R() * Math.PI * 2;
       s.x = cam.x + Math.cos(a) * rad; s.y = cam.y + (R() - 0.35) * 8; s.z = cam.z + Math.sin(a) * rad;
+      if (kind === 'meteors' && R() < 0.03) {
+        // a meteor: a long bright streak high across the sky
+        const m = this.glow();
+        const ma = R() * Math.PI * 2, mr = 120 + R() * 200;
+        m.x = cam.x + Math.cos(ma) * mr; m.y = cam.y + 70 + R() * 90; m.z = cam.z + Math.sin(ma) * mr;
+        const sp = 90 + R() * 60;
+        m.vx = (R() - 0.5) * sp; m.vy = -sp * (0.35 + R() * 0.25); m.vz = (R() - 0.5) * sp;
+        m.life = 0.9 + R() * 0.6; m.size0 = 0.9; m.size1 = 0.2; m.stretch = 0.12;
+        m.r = 2.4; m.g = 2.6; m.b = 3.2; m.a = 1;
+        this.particles.emitGlow(m);
+      }
       switch (kind) {
+        case 'meteors':
         case 'motes':
         case 'fireflies': {
           s.vx = (R() - 0.5) * 0.25; s.vy = (R() - 0.3) * 0.15; s.vz = (R() - 0.5) * 0.25;
