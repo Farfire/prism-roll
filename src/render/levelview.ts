@@ -184,41 +184,68 @@ export class LevelView {
       tops.push({ x0: p.pos[0] - p.size[0] / 2 + m, x1: p.pos[0] + p.size[0] / 2 - m, z0: p.pos[2] - p.size[2] / 2 + m, z1: p.pos[2] + p.size[2] / 2 - m, y: p.pos[1] + p.size[1] / 2 });
     }
     if (!tops.length) return;
-    // one blade: a tapered 3-segment strip, base at y=0, height 1 (scaled per instance)
-    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    // one clump: 6 curved, tapered blades of varied height around the clump centre (uv.y = height
+    // fraction along the blade). Clumps instead of single blades: 6× the density per instance.
+    const pos: number[] = [], col: number[] = [], uvs: number[] = [], idx: number[] = [];
+    let cs = 99;
+    const crnd = () => { cs = (cs * 16807) % 2147483647; return cs / 2147483647; };
     const segs = 3;
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs, w = 0.035 * (1 - t * 0.92);
-      pos.push(-w, t, 0, w, t, 0);
-      const c = [0.16 + 0.5 * t, 0.3 + 0.45 * t, 0.08 + 0.12 * t];
-      col.push(...c, ...c);
-      if (i < segs) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    for (let b = 0; b < 6; b++) {
+      const ox = (crnd() - 0.5) * 0.2, oz = (crnd() - 0.5) * 0.2, yaw = crnd() * Math.PI * 2;
+      const hb = 0.55 + crnd() * 0.45, bend = 0.15 + crnd() * 0.25;
+      const cx = Math.cos(yaw), cz = Math.sin(yaw), base = pos.length / 3;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs, w = 0.026 * (1 - t * 0.9), fwd = bend * t * t * hb;
+        for (const sd of [-1, 1]) {
+          pos.push(ox + cx * w * sd - cz * fwd, t * hb, oz + cz * w * sd + cx * fwd);
+          uvs.push(sd < 0 ? 0 : 1, t);
+          // dark, AO'd roots to a sunlit tip
+          col.push(0.07 + 0.42 * t, 0.15 + 0.5 * t, 0.04 + 0.12 * t);
+        }
+        if (i < segs) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+    // Lambert: grass is matte, and full PBR on this much overdraw cost ~1 ms at High
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = shared.uTime;
+      sh.uniforms.uMarble = shared.uMarble;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec4 uMarble;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   {
-    vec3 ip = instanceMatrix[3].xyz;
-    float k = position.y * position.y;
-    float gust = sin(uTime * 1.6 + ip.x * 0.35 + ip.z * 0.22) * 0.6 + sin(uTime * 3.1 + ip.x * 1.7 - ip.z * 1.3) * 0.25;
-    transformed.x += gust * 0.22 * k;
-    transformed.z += cos(uTime * 1.3 + ip.z * 0.4) * 0.08 * k;
+    mat4 im = modelMatrix * instanceMatrix;
+    vec3 root = im[3].xyz;
+    float t = uv.y, k = t * t;
+    // wind: gusts rolling across the field
+    float gust = sin(uTime * 1.6 + root.x * 0.35 + root.z * 0.22) * 0.6 + sin(uTime * 3.1 + root.x * 1.7 - root.z * 1.3) * 0.25;
+    vec3 offW = vec3(gust * 0.07, 0.0, cos(uTime * 1.3 + root.z * 0.4) * 0.03) * k;
+    // the marble parts the grass: blades near it bend away and flatten, wider at speed
+    vec3 d = root - uMarble.xyz;
+    float dist = length(d.xz);
+    float reach = 0.42 + min(uMarble.w, 15.0) * 0.025;
+    float push = (1.0 - smoothstep(0.08, reach, dist)) * (1.0 - smoothstep(0.35, 0.9, abs(d.y)));
+    vec2 away = dist > 1e-3 ? d.xz / dist : vec2(1.0, 0.0);
+    float hgt = length(im[1].xyz);
+    offW += vec3(away.x, 0.0, away.y) * push * hgt * 0.9 * t - vec3(0.0, push * hgt * 0.55 * k, 0.0);
+    // far clumps shrink away (no sub-pixel shimmer, less fill)
+    float fade = 1.0 - smoothstep(24.0, 40.0, distance(root, cameraPosition));
+    transformed = transformed * vec3(1.0, fade, 1.0) + inverse(mat3(im)) * offW;
   }`);
     };
-    mat.customProgramCacheKey = () => 'pr-grass';
+    mat.customProgramCacheKey = () => 'pr-grass2';
     let area = 0;
     for (const t of tops) area += (t.x1 - t.x0) * (t.z1 - t.z0);
-    const count = Math.min(40000, Math.round(area * 26 * q.foliage));
+    const count = Math.min(60000, Math.round(area * 24 * q.foliage));
     const inst = new THREE.InstancedMesh(geo, mat, count);
     const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(), p3 = new THREE.Vector3(), e = new THREE.Euler();
+    const tint = new THREE.Color(), lush = new THREE.Color('#9fd06a'), dry = new THREE.Color('#d8c97a'), deep = new THREE.Color('#5e9a52');
     let seed = 12345;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     let n = 0;
@@ -226,11 +253,16 @@ export class LevelView {
       const share = Math.round((count * (t.x1 - t.x0) * (t.z1 - t.z0)) / area);
       for (let i = 0; i < share && n < count; i++, n++) {
         p3.set(t.x0 + rnd() * (t.x1 - t.x0), t.y - 0.02, t.z0 + rnd() * (t.z1 - t.z0));
-        e.set((rnd() - 0.5) * 0.35, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.35);
+        e.set((rnd() - 0.5) * 0.25, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.25);
         qt.setFromEuler(e);
-        const h = 0.18 + rnd() * rnd() * 0.32;
-        sc.set(0.8 + rnd() * 0.6, h, 1);
+        // patchy heights: a low-frequency field so the lawn has tufts and hollows, not noise
+        const patch = 0.5 + 0.5 * Math.sin(p3.x * 0.9 + Math.sin(p3.z * 0.7) * 2) * Math.sin(p3.z * 0.8 + 1.3);
+        const h = 0.12 + patch * 0.14 + rnd() * 0.08;
+        sc.set(0.9 + rnd() * 0.5, h, 0.9 + rnd() * 0.5);
         inst.setMatrixAt(n, m4.compose(p3, qt, sc));
+        const r = rnd();
+        tint.copy(deep).lerp(lush, patch).lerp(dry, r < 0.15 ? 0.6 : 0).multiplyScalar(1.6 + rnd() * 0.5);
+        inst.setColorAt(n, tint);
       }
     }
     inst.count = n;
@@ -238,6 +270,8 @@ export class LevelView {
     inst.castShadow = false;
     inst.frustumCulled = false;
     inst.name = 'grass';
+    // main camera only: the marble's reflection cube (layer 0) would redraw every blade
+    inst.layers.set(SCENERY_LAYER);
     this.group.add(inst);
     this.disposables.push(geo, mat);
   }
@@ -280,8 +314,8 @@ export class LevelView {
   ): Promise<void> {
     // Ring of ridged mountains standing out of the cloud sea (domain-warped ridged fBm).
     const near = seed === 913, far = seed === 2711;
-    const segs = Math.round((q.level >= 3 ? 1200 : q.level >= 2 ? 960 : 480) / (near ? 2 : far ? 1.6 : 1));
-    const rings = Math.round((q.level >= 3 ? 96 : q.level >= 2 ? 80 : 44) / (near ? 2 : far ? 1.6 : 1));
+    const segs = Math.round((q.level >= 3 ? 1200 : q.level >= 2 ? 760 : 480) / (near ? 2 : far ? 1.6 : 1));
+    const rings = Math.round((q.level >= 3 ? 96 : q.level >= 2 ? 64 : 44) / (near ? 2 : far ? 1.6 : 1));
     // octaves finer than the vertex spacing alias into jagged facets: stop at about 3 vertices per wavelength
     const spacing = (2 * Math.PI * R0) / segs;
     const octaves = Math.max(3, Math.min(7, Math.floor(Math.log((900 / (spacing * 3))) / Math.log(2.07)) + 1));

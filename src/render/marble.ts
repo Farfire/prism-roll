@@ -380,8 +380,8 @@ export class MarbleView {
     }
     renderer.setRenderTarget(prevRT);
     // three re-filters a render-target cube used as envMap (PMREM) only when asked; without this the
-    // marble samples the cube as it was at load. Throttled: one face renders per frame anyway.
-    if (force || this.frame % 3 === 0) this.cubeRT.texture.needsPMREMUpdate = true;
+    // marble samples the cube as it was at load. The filter is several passes in one frame, so it runs 4×/s at 120 fps to stay out of the frame-time tail.
+    if (force || this.frame % 30 === 0) this.cubeRT.texture.needsPMREMUpdate = true;
     renderer.autoClear = prevMip;
     renderer.shadowMap.autoUpdate = shadowAuto;
     this.group.visible = true;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Perf run: plays each level (golden replay if present, else holds forward) at fullscreen size on
 // the built-in Retina display and reports the frame-time distribution, draw calls, triangles, heap.
-//   node tools/perf.mjs [--level id] [--quality high] [--seconds 20] [--uncapped]
+//   node tools/perf.mjs [--level id] [--quality high] [--seconds 20] [--uncapped] [--hide name,name] [--skin id]  (hide = scene objects by name, for A/B costs)
 import { writeFileSync, existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, waitLoaded, frames, ROOT } from './harness.mjs';
@@ -20,6 +20,10 @@ for (const level of levels) {
   const { app, page, logs } = await launch({ level, quality, width: 1512, height: 982, hidden: !args.includes('--visible'), extraEnv: { ...(fullscreen ? { PRISM_FULLSCREEN: '1' } : {}), ...(uncapped ? { PRISM_UNCAPPED: '1' } : {}), ...(qo ? { PRISM_QO: qo } : {}) } });
   try {
     await waitLoaded(page, 180000);
+    const hide = arg('hide', '');
+    const skin = arg('skin', '');
+    if (skin) await page.evaluate((id) => { const p = window.__prism.play; p.marble.setSkin(id); window.__prism.engine.prepareMaterials(); }, skin);
+    if (hide) await page.evaluate((names) => { window.__prism.engine.scene.traverse((o) => { if (names.includes(o.name)) o.visible = false; }); }, hide.split(','));
     await frames(page, 60);
     const replayPath = join(ROOT, 'replays', `${level}.json`);
     if (existsSync(replayPath)) {

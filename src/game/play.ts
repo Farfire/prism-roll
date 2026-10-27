@@ -9,6 +9,7 @@ import { LevelView } from '../render/levelview';
 import { Items, makePlaque, gemColor } from '../render/items';
 import { Vfx } from '../render/vfx';
 import { MarbleView, SKINS, type SkinId } from '../render/marble';
+import { shared } from '../render/materials';
 import { GameSession, GameInput, emptyGameInput, quantizeInput, COUNTDOWN_TICKS, FEATHER_TICKS, FREEZE_TICKS } from './session';
 import { FixedStepper } from '../physics/step';
 import { TICK_DT } from '../physics/constants';
@@ -273,6 +274,7 @@ export class Play {
     } else {
       this.marble.update(this.renderP, this.renderQ, null, e.sunDir, e.time);
     }
+    shared.uMarble.value.set(this.renderP.x, this.renderP.y, this.renderP.z, Math.hypot(s.marble.v.x, s.marble.v.y, s.marble.v.z));
     this.items.update(e.time, dt, s.gems, s.powerups, s.allGems, s.checkpoint.index, e.cam.camera.position);
     if (!this.menuOrbit) {
       this.up.copy(this.grav).multiplyScalar(-1);

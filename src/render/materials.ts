@@ -73,6 +73,7 @@ export const shared = {
   uTime: { value: 0 },
   uBoostFlash: { value: 0 },
   uImpact: { value: new THREE.Vector4(0, -1000, 0, -10) }, // xyz, time of last bouncy impact
+  uMarble: { value: new THREE.Vector4(0, -1000, 0, 0) }, // marble xyz, speed (grass interaction)
 };
 
 const MACRO_NOISE = /* glsl */ `
