@@ -4,7 +4,7 @@
 
 import type { QualityName } from '../render/quality';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold' | 'diamond';
 export const MEDALS: Medal[] = ['none', 'bronze', 'silver', 'gold', 'diamond'];
@@ -52,7 +52,7 @@ export interface SaveData {
 }
 
 export function defaultSave(): SaveData {
-  return { version: SAVE_VERSION, settings: { ...DEFAULT_SETTINGS }, levels: {}, skin: 'catseye', unlockedSkins: ['catseye'] };
+  return { version: SAVE_VERSION, settings: { ...DEFAULT_SETTINGS }, levels: {}, skin: 'steel', unlockedSkins: ['steel', 'catseye'] };
 }
 
 export function emptyRecord(): LevelRecord {
@@ -88,8 +88,9 @@ export function migrateSave(raw: unknown): SaveData {
       };
     }
   }
-  if (typeof o.skin === 'string') d.skin = o.skin;
-  if (Array.isArray(o.unlockedSkins)) d.unlockedSkins = [...new Set(['catseye', ...o.unlockedSkins.filter((s) => typeof s === 'string')])];
+  // v3 made Wet Steel the default; saves still on the old default (Cat's-Eye) move to it
+  if (typeof o.skin === 'string') d.skin = v < 3 && o.skin === 'catseye' ? 'steel' : o.skin;
+  if (Array.isArray(o.unlockedSkins)) d.unlockedSkins = [...new Set(['steel', 'catseye', ...o.unlockedSkins.filter((s) => typeof s === 'string')])];
   return d;
 }
 
@@ -119,6 +120,7 @@ export function recordFinish(save: SaveData, levelId: string, time: number, meda
 
 /** Skin unlock rules (by medal counts over all levels). */
 export const SKIN_UNLOCKS: { id: string; rule: string; check: (s: SaveData, levelIds: string[]) => boolean }[] = [
+  { id: 'steel', rule: 'Default', check: () => true },
   { id: 'catseye', rule: 'Default', check: () => true },
   { id: 'crystal', rule: 'Finish any level', check: (s) => Object.values(s.levels).some((r) => r.best !== null) },
   { id: 'chrome', rule: 'Earn 3 gold medals', check: (s) => countMedals(s, 'gold') >= 3 },

@@ -96,7 +96,7 @@ export const goldenCauseway: LevelDef = {
     exposure: 1.0,
     sunIntensity: 4.2,
     sunColor: '#ffc98a',
-    envIntensity: 0.82,
+    envIntensity: 0.62,
     fogColor: '#e2b88f',
     fogDensity: 0.00055,
     fogHeight: -12,

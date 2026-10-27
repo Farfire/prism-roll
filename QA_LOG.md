@@ -72,3 +72,11 @@ A fresh-context reviewer looked at all 61 High shots. Verdicts: Golden Causeway 
 8. **Floating Gardens lacks lushness** (no trees, waterfalls or birds): open.
 9. **Red Canyon has no enclosing canyon**: open.
 10. **Marble floors read as wood grain**: open (a different marble texture, per-tile rotation).
+
+## 2026-10-27 — Shadows and the hero marble (user feedback: "shadows look almost nonexistent", "the ball doesn't look real")
+- **Root cause of weak shadows: the sky fill outshone the sun.** The direct-to-ambient ratio on horizontal ground (sunIntensity·1.15·sin(elev) / envIntensity·0.8) was 0.19 on Dawn Atelier (sky fill 4.2 against a 9° sun), about 1.1 on Red Canyon and 1.9 on Floating Gardens. Shadows only remove the direct share, so they all but vanished. Rebalanced to ≥ 2–3: Dawn sun 15°/6.0 with sky 1.1 and exposure 1.15; Red Canyon sun 5.2 with sky 0.95; Gardens sky 0.9; Golden Causeway sky 0.62. **Rule for new levels: keep that ratio ≥ 2 (day).**
+- **Floating Gardens was front-lit** (sun behind the chase camera, so shadows hid behind objects). The sun now rakes from the side (azimuth 62°, 24°, warmer).
+- **Marble contact shadow**: a tighter core (falloff power 2.6), 3.4 r wide, opacity up to 0.95, so the touch point reads near-black like a real ball.
+- **Reflections were never live**: three re-filters a render-target cube used as an envMap only when `texture.needsPMREMUpdate` is set, so every reflective skin sampled the cube as it was at load. That explains review #3's "same blobs everywhere". Now refreshed every 3 frames.
+- **New default skin, Wet Steel**: metal with satin roughness under a sharp wet clearcoat with a procedural droplet clearcoat normal map; engraved grooves keep rolling readable. Save v3 moves saves still on the old default (Cat's-Eye) to it. Cat's-Eye stays unlocked.
+- Perf after these changes (hidden window 1512×982, Golden Causeway replay, uncapped): High 11.5 ms avg (87 fps), Medium 8.4 ms (119 fps), Low 2.9 ms. No regression.

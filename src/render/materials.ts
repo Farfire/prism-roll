@@ -37,7 +37,7 @@ export const MATERIALS: Record<string, MatDef> = {
   sandstoneBlocks: { tex: 'white_sandstone_blocks_02', tile: 4, color: '#f2dcc0', roughness: 1, macro: 0.2 },
   brass: { tex: 'Metal048B', tile: 1.6, color: '#e2b46a', metalness: 1, roughness: 1.6, roughMin: 0.14, normalScale: 0.6, macro: 0.08, envIntensity: 1.25 },
   gold: { tex: 'Metal034', tile: 2, color: '#ffe2a8', metalness: 1, roughness: 1.5, roughMin: 0.1, macro: 0.05, envIntensity: 1.3 },
-  marble: { tex: 'Onyx015', tile: 2.4, color: '#ffffff', roughness: 3, roughMin: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08, slabs: 1.5, sideDark: 0.82 },
+  marble: { tex: 'Marble012', tile: 3.2, color: '#fbf8f2', roughness: 3, roughMin: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2, macro: 0.08, slabs: 1.5, sideDark: 0.82 },
   marbleGrey: { tex: 'Marble012', tile: 3, color: '#e6e2de', roughness: 3, roughMin: 0.36, clearcoat: 0.25, macro: 0.1, sideDark: 0.85 },
   darkMarble: { tex: 'Marble016', tile: 4, color: '#9a9a9a', roughness: 2, roughMin: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.08, macro: 0.05 },
   gravity: { tex: 'Marble016', tile: 4, color: '#23252e', roughness: 2, roughMin: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.08, envIntensity: 0.5, special: 'gravity', emissive: '#7fd6ff', emissiveIntensity: 3.2 },
@@ -123,7 +123,7 @@ ${special === 'rubber' ? `
     float grout = (1.0 - smoothstep(0.012 - w, 0.012 + w, e)) * prUp * clamp(0.02 / w, 0.0, 1.0);
     float bevel = (1.0 - smoothstep(0.012, 0.05, e)) * prUp;
     diffuseColor.rgb *= mix(1.0, 0.9 + 0.2 * pr_hash(sid + 7.3), prUp);
-    diffuseColor.rgb *= 1.0 - grout * 0.6 - bevel * 0.08;` : ''}
+    diffuseColor.rgb *= 1.0 - grout * 0.38 - bevel * 0.08;` : ''}
   }` : ''}`);
     if (special !== 'glow' && special !== 'windows') {
       // lit chamfer: bevels are smooth-normal strips of radius 0.05–0.1, so their curvature (normal

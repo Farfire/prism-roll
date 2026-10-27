@@ -176,7 +176,7 @@ export class App {
   private applySkin(): void {
     const p = this.play;
     if (!p) return;
-    const id = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'catseye') as SkinId;
+    const id = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'steel') as SkinId;
     p.skin = id;
     p.marble.setSkin(id);
     p.marble.setCausticColor(new THREE.Color(SKINS.find((s) => s.id === id)?.color ?? '#ffb14a'));
@@ -349,7 +349,7 @@ export class App {
     document.documentElement.style.setProperty('--accent', def.theme.accent);
     const ac = new THREE.Color(def.theme.accent);
     document.documentElement.style.setProperty('--accent-rgb', `${Math.round(ac.r * 255)}, ${Math.round(ac.g * 255)}, ${Math.round(ac.b * 255)}`);
-    p.skin = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'catseye') as SkinId;
+    p.skin = (SKINS.some((s) => s.id === this.save.skin) ? this.save.skin : 'steel') as SkinId;
     p.autoRepeatJump = this.save.settings.autoRepeatJump;
     p.onSound = (type, a, b, pos) => this.audio.play(type, a, b, pos);
     await p.load(def, (f, l) => this.setLoading(f, l));

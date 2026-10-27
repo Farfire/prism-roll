@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { PHYS } from '../physics/constants';
 
-export type SkinId = 'catseye' | 'crystal' | 'chrome' | 'obsidian' | 'opal' | 'molten' | 'diamond';
+export type SkinId = 'steel' | 'catseye' | 'crystal' | 'chrome' | 'obsidian' | 'opal' | 'molten' | 'diamond';
 
 export interface SkinDef {
   id: SkinId;
@@ -16,6 +16,7 @@ export interface SkinDef {
 }
 
 export const SKINS: SkinDef[] = [
+  { id: 'steel', name: 'Wet Steel', unlock: 'default', color: '#cfd8e4' },
   { id: 'catseye', name: "Cat's-Eye Glass", unlock: 'default', color: '#ffb14a' },
   { id: 'crystal', name: 'Clear Crystal', unlock: 'gold:2', color: '#bfe8ff' },
   { id: 'chrome', name: 'Polished Chrome', unlock: 'gold:4', color: '#e8eef5' },
@@ -70,6 +71,59 @@ function veinTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/**
+ * Wet machined steel: colour map with engraved grooves (so rolling reads on a mirror ball) and a
+ * clearcoat normal map of beaded water droplets. Equirectangular, matching SphereGeometry UVs.
+ */
+function steelTextures(): { map: THREE.CanvasTexture; rough: THREE.CanvasTexture; drops: THREE.CanvasTexture } {
+  const W = 512, H = 256;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  // colour + roughness: two latitude grooves and a meridian ring, faint lathe lines
+  const cm = mk(), gm = cm.getContext('2d')!;
+  const cr = mk(), gr = cr.getContext('2d')!;
+  gm.fillStyle = '#ffffff'; gm.fillRect(0, 0, W, H);
+  gr.fillStyle = 'rgb(70,70,70)'; gr.fillRect(0, 0, W, H);
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < H; y += 2) {
+    const v = 236 + Math.floor(rnd() * 19);
+    gm.fillStyle = `rgb(${v},${v},${v})`; gm.fillRect(0, y, W, 1);
+    const rv = 55 + Math.floor(rnd() * 40);
+    gr.fillStyle = `rgb(${rv},${rv},${rv})`; gr.fillRect(0, y, W, 1);
+  }
+  const groove = (g: CanvasRenderingContext2D, col: string, horiz: boolean, at: number, w: number) => {
+    g.fillStyle = col;
+    if (horiz) g.fillRect(0, at - w / 2, W, w); else { g.fillRect(at - w / 2, 0, w, H); g.fillRect(at + W / 2 - w / 2, 0, w, H); }
+  };
+  for (const y of [H * 0.32, H * 0.68]) { groove(gm, '#3a3d42', true, y, 3); groove(gr, 'rgb(200,200,200)', true, y, 3); }
+  groove(gm, '#3a3d42', false, W * 0.25, 3); groove(gr, 'rgb(200,200,200)', false, W * 0.25, 3);
+  // droplets: hemispherical bumps encoded as a tangent-space normal map
+  const cd = mk(), gd = cd.getContext('2d')!;
+  const img = gd.createImageData(W, H);
+  for (let i = 0; i < img.data.length; i += 4) { img.data[i] = 128; img.data[i + 1] = 128; img.data[i + 2] = 255; img.data[i + 3] = 255; }
+  for (let k = 0; k < 240; k++) {
+    const cx = rnd() * W, cy = 18 + rnd() * (H - 36), rad = 1.5 + Math.pow(rnd(), 2.2) * 7;
+    const rx = rad / Math.max(0.35, Math.sin((cy / H) * Math.PI)); // undo equirect squash
+    for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+      const dx = (x - cx) / rx, dy = (y - cy) / rad, d2 = dx * dx + dy * dy;
+      if (d2 >= 1) continue;
+      const nz = Math.sqrt(1 - d2) + 0.35;
+      const l = Math.hypot(dx, dy, nz);
+      const o = ((y + H) % H * W + ((x + W) % W)) * 4;
+      img.data[o] = (dx / l * 0.5 + 0.5) * 255; img.data[o + 1] = (-dy / l * 0.5 + 0.5) * 255; img.data[o + 2] = (nz / l * 0.5 + 0.5) * 255;
+    }
+  }
+  gd.putImageData(img, 0, 0);
+  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: tex(cm, true), rough: tex(cr, false), drops: tex(cd, false) };
+}
+
 export class MarbleView {
   readonly group = new THREE.Group(); // positioned at marble centre (no rotation)
   readonly spin = new THREE.Group(); // rotates with the marble
@@ -81,9 +135,10 @@ export class MarbleView {
   readonly caustic: THREE.Mesh;
   private frame = 0;
   cubeEvery = 2;
-  skin: SkinId = 'catseye';
+  skin: SkinId = 'steel';
   private disposables: { dispose(): void }[] = [];
   private veins = veinTexture();
+  private steelTex: ReturnType<typeof steelTextures> | null = null;
   private shellMat!: THREE.MeshPhysicalMaterial;
   private moltenMat: THREE.MeshStandardMaterial | null = null;
 
@@ -94,10 +149,10 @@ export class MarbleView {
     this.spin.add(this.inner);
     this.group.name = 'marble';
 
-    const shTex = radialTexture('rgba(0,0,0,A)', 'rgba(0,0,0,0)', 128, 1.4);
+    const shTex = radialTexture('rgba(0,0,0,A)', 'rgba(0,0,0,0)', 128, 2.6);
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.75, polygonOffset: true, polygonOffsetFactor: -4 }),
+      new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -4 }),
     );
     this.shadow.renderOrder = 2;
     const caTex = radialTexture('rgba(255,255,255,A)', 'rgba(255,255,255,0)', 128, 3.0);
@@ -137,6 +192,15 @@ export class MarbleView {
         sheen: 0.5, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.35,
       });
     switch (id) {
+      case 'steel': {
+        const t = (this.steelTex ??= steelTextures());
+        mat = new THREE.MeshPhysicalMaterial({
+          color: '#c8ccd2', metalness: 1, roughness: 0.62, roughnessMap: t.rough, map: t.map,
+          envMap: env, envMapIntensity: 1.35,
+          clearcoat: 1, clearcoatRoughness: 0.03, clearcoatNormalMap: t.drops, clearcoatNormalScale: new THREE.Vector2(0.9, 0.9),
+        });
+        break;
+      }
       case 'catseye': {
         mat = glass('#ffffff', '#f0fcff', 3.0, 3.5);
         this.addVanes(['#ff5a14', '#ffb52e', '#e8261c'], 3);
@@ -268,14 +332,15 @@ export class MarbleView {
       this.shadow.position.copy(ground.point).addScaledVector(ground.normal, 0.004);
       _q.setFromUnitVectors(_z.set(0, 0, 1), ground.normal);
       this.shadow.quaternion.copy(_q);
-      const size = r * (2.4 + h * 0.35);
+      // contact occlusion: near-black at the touch point, fading over ~1.7 r (wider and softer in the air)
+      const size = r * (3.4 + h * 0.45);
       this.shadow.scale.set(size, size, 1);
-      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.5 * s * s;
+      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.6 * s * s;
       // caustic: focused light beside the shadow, offset from it toward the sun
       const away = _v.copy(sunDir).multiplyScalar(-1).projectOnPlane(ground.normal);
       const sunUp = Math.max(0.12, sunDir.dot(ground.normal));
       const shadowLen = Math.min(3.5, (r / sunUp) * Math.sqrt(1 - sunUp * sunUp)) + h * 0.2;
-      this.caustic.visible = sunDir.dot(ground.normal) > 0.03 && this.skin !== 'chrome' && this.skin !== 'obsidian' && this.skin !== 'molten';
+      this.caustic.visible = sunDir.dot(ground.normal) > 0.03 && this.skin !== 'chrome' && this.skin !== 'steel' && this.skin !== 'obsidian' && this.skin !== 'molten';
       this.caustic.position.copy(ground.point).addScaledVector(away.normalize(), shadowLen * 0.42).addScaledVector(ground.normal, 0.005);
       this.caustic.quaternion.copy(_q);
       const cs = r * (0.62 + h * 0.35);
@@ -314,6 +379,9 @@ export class MarbleView {
       renderer.render(scene, cam);
     }
     renderer.setRenderTarget(prevRT);
+    // three re-filters a render-target cube used as envMap (PMREM) only when asked; without this the
+    // marble samples the cube as it was at load. Throttled: one face renders per frame anyway.
+    if (force || this.frame % 3 === 0) this.cubeRT.texture.needsPMREMUpdate = true;
     renderer.autoClear = prevMip;
     renderer.shadowMap.autoUpdate = shadowAuto;
     this.group.visible = true;
@@ -324,6 +392,7 @@ export class MarbleView {
     // the PMREM that three derives from a cube envMap is freed only by the texture's own dispose event
     this.cubeRT.texture.dispose();
     for (const d of this.disposables) d.dispose();
+    if (this.steelTex) for (const t of Object.values(this.steelTex)) t.dispose();
     this.inner.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }

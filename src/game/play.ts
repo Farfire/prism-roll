@@ -55,7 +55,7 @@ export class Play {
   timeScale = 1;
   singleStep = false;
   freezeSim = false;
-  skin: SkinId = 'catseye';
+  skin: SkinId = 'steel';
   autoRepeatJump = false;
   private groundRayO = new V3();
   private groundRayD = new V3();
