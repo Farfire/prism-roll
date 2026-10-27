@@ -23,13 +23,17 @@ export interface MatDef {
   emissive?: string;
   emissiveIntensity?: number;
   transmission?: number;
+  /** Slab size (world units) for grout joints with per-slab tint on upward faces. */
+  slabs?: number;
+  /** Albedo multiplier on vertical / downward faces (slab sides read darker than the walking surface). */
+  sideDark?: number;
   /** Render-only, no shadows cast (e.g. distant scenery). */
   noShadow?: boolean;
 }
 
 export const MATERIALS: Record<string, MatDef> = {
-  travertine: { tex: 'Travertine009', tile: 3.2, color: '#fff3df', roughness: 4, roughMin: 0.48, normalScale: 1.2, macro: 0.16 },
-  travertineAged: { tex: 'Travertine009', tile: 4.5, color: '#d9c09a', roughness: 4, roughMin: 0.62, normalScale: 1.5, macro: 0.25 },
+  travertine: { tex: 'Travertine009', tile: 2.0, color: '#fff3df', roughness: 4, roughMin: 0.48, normalScale: 1.2, macro: 0.16, slabs: 1.6, sideDark: 0.78 },
+  travertineAged: { tex: 'Travertine009', tile: 3.0, color: '#d9c09a', roughness: 4, roughMin: 0.62, normalScale: 1.5, macro: 0.25 },
   sandstoneBlocks: { tex: 'white_sandstone_blocks_02', tile: 4, color: '#f2dcc0', roughness: 1, macro: 0.2 },
   brass: { tex: 'Metal048B', tile: 1.6, color: '#e2b46a', metalness: 1, roughness: 1.6, roughMin: 0.14, normalScale: 0.6, macro: 0.08, envIntensity: 1.25 },
   gold: { tex: 'Metal034', tile: 2, color: '#ffe2a8', metalness: 1, roughness: 1.5, roughMin: 0.1, macro: 0.05, envIntensity: 1.3 },
@@ -100,7 +104,22 @@ ${special === 'rubber' ? `
     float m = pr_fbm(vPrWorld.xz * 0.045 + vPrWorld.y * 0.03);
     float m2 = pr_noise(vPrWorld.xz * 0.21 + vPrWorld.yy * 0.17);
     diffuseColor.rgb *= 1.0 + (m - 0.5) * ${macro.toFixed(3)} * 2.0 + (m2 - 0.5) * ${(macro * 0.5).toFixed(3)};
-  }`);
+  }${def.slabs || def.sideDark ? `
+  {
+    vec3 prN = normalize(cross(dFdx(vPrWorld), dFdy(vPrWorld)));
+    float prUp = smoothstep(0.6, 0.85, abs(prN.y));
+    diffuseColor.rgb *= mix(${(def.sideDark ?? 1).toFixed(3)}, 1.0, prUp);${def.slabs ? `
+    // staggered slab joints: dark grout + per-slab tint variation, anti-aliased with fwidth
+    vec2 q = vPrWorld.xz / ${def.slabs.toFixed(3)};
+    q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
+    vec2 sid = floor(q), sf = fract(q);
+    float e = min(min(sf.x, 1.0 - sf.x), min(sf.y, 1.0 - sf.y)) * ${def.slabs.toFixed(3)};
+    float w = max(fwidth(e), 1e-4);
+    float grout = (1.0 - smoothstep(0.012 - w, 0.012 + w, e)) * prUp * clamp(0.02 / w, 0.0, 1.0);
+    float bevel = (1.0 - smoothstep(0.012, 0.05, e)) * prUp;
+    diffuseColor.rgb *= mix(1.0, 0.9 + 0.2 * pr_hash(sid + 7.3), prUp);
+    diffuseColor.rgb *= 1.0 - grout * 0.6 - bevel * 0.08;` : ''}
+  }` : ''}`);
     if (def.roughMin) {
       frag = frag.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor = clamp(roughnessFactor + ${def.roughMin.toFixed(3)}, 0.0, 1.0);`);

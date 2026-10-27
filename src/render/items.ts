@@ -100,6 +100,7 @@ export class Items {
   private disposables: { dispose(): void }[] = [];
   private gemGeo = gemGeometry();
   private finishUnlocked = false;
+  private cpGrooves: THREE.MeshBasicMaterial[] = [];
   private unlockT = 0;
   readonly finishPos = new THREE.Vector3();
 
@@ -116,11 +117,11 @@ export class Items {
         dispersion: 3, emissive: col, emissiveIntensity: 2.6, clearcoat: 1, specularIntensity: 1,
       });
       const mesh = new THREE.Mesh(this.gemGeo, mat);
-      mesh.scale.setScalar(1.25);
+      mesh.scale.setScalar(1.5);
       mesh.castShadow = true;
       g.add(mesh);
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: col.clone().multiplyScalar(2.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      halo.scale.setScalar(2.2);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: col.clone().multiplyScalar(1.1), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      halo.scale.setScalar(1.5);
       halo.name = 'halo';
       g.add(halo);
       this.disposables.push(mat, halo.material);
@@ -129,7 +130,7 @@ export class Items {
       // glow pool on the ground below (coloured light cast on nearby surfaces)
       const pool = new THREE.Mesh(
         new THREE.PlaneGeometry(3.2, 3.2),
-        new THREE.MeshBasicMaterial({ map: this.glow, color: col.clone().multiplyScalar(0.55), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }),
+        new THREE.MeshBasicMaterial({ map: this.glow, color: col.clone().multiplyScalar(0.8), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }),
       );
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(p[0], p[1] - 0.95, p[2]);
@@ -161,10 +162,10 @@ export class Items {
     this.finish.add(vortex);
     this.beamMat = new THREE.ShaderMaterial({
       vertexShader: PORTAL_VERT, fragmentShader: BEAM_FRAG, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uTime: shared.uTime, uColor: { value: new THREE.Color('#6f8fb8') }, uPower: { value: 0.35 } },
+      uniforms: { uTime: shared.uTime, uColor: { value: new THREE.Color('#6f8fb8') }, uPower: { value: 0.6 } },
     });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 60, 48, 1, true), this.beamMat);
-    beam.geometry.translate(0, 30, 0);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 140, 48, 1, true), this.beamMat);
+    beam.geometry.translate(0, 70, 0);
     this.finish.add(beam);
     // four small brass obelisks around the portal
     for (let k = 0; k < 4; k++) {
@@ -183,13 +184,23 @@ export class Items {
     this.disposables.push(ring.geometry, ring2.geometry, vortex.geometry, beam.geometry, this.vortexMat, this.beamMat);
 
     // Checkpoints
+    const cpGrooves: THREE.MeshBasicMaterial[] = this.cpGrooves;
     for (const c of def.checkpoints ?? []) {
       const g = new THREE.Group();
       g.position.set(...c.pos);
-      const r = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.06, 12, 64), brass);
-      r.rotation.x = Math.PI / 2;
-      r.position.y = 0.03;
+      // inlaid brass ring (flat, slightly proud of the floor) with a glowing groove
+      const r = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.32, 96, 1), brass);
+      r.rotation.x = -Math.PI / 2;
+      r.position.y = 0.012;
+      r.receiveShadow = true;
       g.add(r);
+      const grooveMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#5aa0ff').multiplyScalar(2.2), polygonOffset: true, polygonOffsetFactor: -3 });
+      const groove = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.19, 96, 1), grooveMat);
+      groove.rotation.x = -Math.PI / 2;
+      groove.position.y = 0.016;
+      g.add(groove);
+      this.disposables.push(groove.geometry, grooveMat);
+      cpGrooves.push(grooveMat);
       const crystalMat = new THREE.MeshStandardMaterial({ color: '#9cc8ff', emissive: new THREE.Color('#5aa0ff'), emissiveIntensity: 1.2, roughness: 0.15, metalness: 0.1 });
       const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), crystalMat);
       crystal.scale.y = 1.8;
@@ -246,20 +257,23 @@ export class Items {
     this.unlockT += dt;
     const target = this.finishUnlocked ? 1 : 0;
     const k = this.finishUnlocked ? Math.min(1, this.unlockT / 1.2) : 0;
-    const dormant = new THREE.Color('#6f8fb8'), live = new THREE.Color('#ffd27a');
-    const c = dormant.clone().lerp(live, k);
+    const c = _c.copy(PORTAL_DORMANT).lerp(PORTAL_LIVE, k);
     this.vortexMat.uniforms.uColor.value.copy(c);
     this.beamMat.uniforms.uColor.value.copy(c);
     this.vortexMat.uniforms.uPower.value = 0.5 + 1.6 * k * target + (this.finishUnlocked ? Math.max(0, 1 - this.unlockT) * 3 : 0);
-    this.beamMat.uniforms.uPower.value = 0.25 + 1.2 * k * target;
+    this.beamMat.uniforms.uPower.value = 0.55 + 1.2 * k * target;
     this.checkpoints.forEach((cp, i) => {
       const act = i <= checkpointIdx;
       cp.crystal.rotation.y = time * (act ? 2.2 : 0.8);
       cp.crystal.position.y = 1.6 + Math.sin(time * 1.6 + i) * 0.08;
       const m = cp.crystal.material as THREE.MeshStandardMaterial;
-      const want = act ? new THREE.Color('#7dffb0') : new THREE.Color('#5aa0ff');
-      m.emissive.lerp(want, Math.min(1, dt * 4));
-      (cp.ring.material as THREE.MeshBasicMaterial).color.lerp(want.clone().multiplyScalar(act ? 1.1 : 0.7), Math.min(1, dt * 4));
+      const want = act ? CP_ON : CP_OFF;
+      const kk = Math.min(1, dt * 4);
+      m.emissive.lerp(want, kk);
+      _c.copy(want).multiplyScalar(act ? 1.1 : 0.7);
+      (cp.ring.material as THREE.MeshBasicMaterial).color.lerp(_c, kk);
+      _c.copy(want).multiplyScalar(2.2);
+      this.cpGrooves[i]?.color.lerp(_c, kk);
     });
   }
 
@@ -268,6 +282,10 @@ export class Items {
     this.group.clear();
   }
 }
+
+const CP_ON = new THREE.Color('#7dffb0'), CP_OFF = new THREE.Color('#5aa0ff');
+const _c = new THREE.Color();
+const PORTAL_DORMANT = new THREE.Color('#6f8fb8'), PORTAL_LIVE = new THREE.Color('#ffd27a');
 
 export const POWERUP_COLORS: Record<PowerUpType, string> = {
   superJump: '#7dff8a',

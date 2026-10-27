@@ -132,6 +132,8 @@ export interface MoverSpec {
   trigger?: 'timer' | 'touch';
   mat?: string;
   surface?: SurfaceKind;
+  /** Render-only lathed pendulum bob (collide with a '__collision' block of similar size). */
+  bob?: { offset: Vec3; radius: number; height: number };
 }
 
 export type PowerUpType = 'superJump' | 'superSpeed' | 'featherFall' | 'timeFreeze';
@@ -191,7 +193,7 @@ export interface ThemeDef {
   /** Cloud sea under the course. */
   clouds: { height: number; thickness: number; coverage: number; color?: string; density?: number };
   /** Colour grade. */
-  grade: { lift?: Vec3; gamma?: Vec3; gain?: Vec3; saturation?: number; contrast?: number; temperature?: number };
+  grade: { lift?: Vec3; gamma?: Vec3; gain?: Vec3; saturation?: number; contrast?: number; temperature?: number; shadows?: Vec3; highlights?: Vec3 };
   accent: string; // HUD accent colour
   music: string; // mood id
   ambient: 'motes' | 'petals' | 'sand' | 'rain' | 'fireflies' | 'snow' | 'embers' | 'leaves';

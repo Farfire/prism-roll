@@ -2,6 +2,7 @@
 // kinematic movers, rolling boulders, distant mountains and scattered rock props.
 
 import * as THREE from 'three';
+import type { LevelDef } from '../level/types';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { CompiledLevel } from '../level/compile';
 import type { GeomBuilder } from '../level/geom';
@@ -115,6 +116,7 @@ export class LevelView {
           grp.add(mesh);
           this.disposables.push(bg);
         }
+        if (cm.spec.bob) await this.addBob(grp, cm.spec.bob);
         this.movers.push({ group: grp, index: i });
       } else {
         // boulder
@@ -147,6 +149,30 @@ export class LevelView {
     await this.buildProps();
   }
 
+  /** Turned brass pendulum bob with a hot-orange danger band (render only). */
+  private async addBob(grp: THREE.Group, b: { offset: [number, number, number]; radius: number; height: number }): Promise<void> {
+    const R = b.radius, H = b.height;
+    // lathe profile: neck → shoulder → belly → point
+    const prof: THREE.Vector2[] = [];
+    const pts: [number, number][] = [[0.0, 0.5], [0.12, 0.5], [0.14, 0.44], [0.3, 0.4], [0.62, 0.26], [0.86, 0.1], [1.0, -0.02], [0.96, -0.12], [0.7, -0.28], [0.38, -0.42], [0.1, -0.5], [0, -0.52]];
+    for (const [r, y] of pts.reverse()) prof.push(new THREE.Vector2(r * R, y * H)); // bottom → top: outward normals
+    const geo = new THREE.LatheGeometry(prof, 40);
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(1), 3));
+    const bob = new THREE.Mesh(geo, await this.mats.get('brass'));
+    bob.position.set(...b.offset);
+    bob.castShadow = true;
+    bob.receiveShadow = true;
+    grp.add(bob);
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(R * 0.985, 0.035, 10, 64),
+      new THREE.MeshStandardMaterial({ color: '#2a0f04', emissive: new THREE.Color('#ff5a12'), emissiveIntensity: 3.2, roughness: 0.4 }),
+    );
+    band.rotation.x = Math.PI / 2;
+    band.position.set(b.offset[0], b.offset[1] - 0.02 * H, b.offset[2]);
+    grp.add(band);
+    this.disposables.push(geo, band.geometry, band.material as THREE.Material);
+  }
+
   /** Interpolate mover transforms between the previous and current physics tick. */
   syncMovers(alpha: number): void {
     const w = this.level.world;
@@ -167,15 +193,26 @@ export class LevelView {
   private async buildScenery(q: Quality): Promise<void> {
     const th = this.level.def.theme;
     const sc = th.scenery ?? defaultScenery(th.clouds.height);
-    if (!sc.mountains) return;
+    const mt = sc.mountains;
+    if (!mt) return;
+    // Two layers: the main far range, and a lower, nearer ridge line in front of it that reads
+    // darker and less hazy, so the background has depth instead of one cut-out silhouette.
+    await this.buildMountainRing(q, mt.distance, mt.depth, mt.base, mt.height, mt.rotation ?? 0, 0, mt);
+    await this.buildMountainRing(q, mt.distance * 0.52, mt.depth * 0.32, mt.base, mt.height * 0.36, (mt.rotation ?? 0) + 1.9, 913, mt);
+  }
+
+  private async buildMountainRing(
+    q: Quality, R0: number, depth: number, base: number, hmax: number, rotation: number, seed: number,
+    mt: NonNullable<NonNullable<LevelDef['theme']['scenery']>['mountains']>,
+  ): Promise<void> {
     // Ring of ridged mountains standing out of the cloud sea (domain-warped ridged fBm).
-    const segs = q.level >= 3 ? 720 : q.level >= 2 ? 560 : 400, rings = q.level >= 3 ? 72 : q.level >= 2 ? 56 : 40;
+    const near = seed !== 0;
+    const segs = (q.level >= 3 ? 720 : q.level >= 2 ? 560 : 400) / (near ? 2 : 1), rings = (q.level >= 3 ? 72 : q.level >= 2 ? 56 : 40) / (near ? 2 : 1);
     const pos: number[] = [], uv: number[] = [], col: number[] = [];
     const idx: number[] = [];
-    const R0 = sc.mountains.distance, R1 = sc.mountains.distance + sc.mountains.depth;
-    const base = sc.mountains.base;
-    const hmax = sc.mountains.height;
-    const hgt = (x: number, z: number, e: number) => {
+    const R1 = R0 + depth;
+    const hgt = (x0: number, z0: number, e: number) => {
+      const x = x0 + seed, z = z0 - seed * 0.7;
       const wx = x + fbm2(x * 0.0011, z * 0.0011) * 420, wz = z + fbm2(x * 0.0011 + 7.3, z * 0.0011 - 2.1) * 420;
       let a = 0, amp = 1, f = 1 / 900, tot = 0;
       for (let o = 0; o < 7; o++) {
@@ -194,7 +231,9 @@ export class LevelView {
         const x = Math.cos(a) * r, z = Math.sin(a) * r;
         // envelope: rises from the front edge, peaks mid-band, with gaps around the ring
         const e = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 0.8);
-        const gap = 0.35 + 0.65 * smoothstep(-0.2, 0.6, Math.sin(a * 2 + 1.3) * 0.6 + Math.sin(a * 5 + 0.4) * 0.4);
+        const gap = near
+          ? 0.15 + 0.85 * smoothstep(0.1, 0.8, Math.sin(a * 3 + 0.7) * 0.6 + Math.sin(a * 7 + 2.4) * 0.4)
+          : 0.35 + 0.65 * smoothstep(-0.2, 0.6, Math.sin(a * 2 + 1.3) * 0.6 + Math.sin(a * 5 + 0.4) * 0.4);
         const h = base + hmax * hgt(x, z, e * gap);
         pos.push(x, h, z);
         uv.push(x * 0.01, z * 0.01);
@@ -221,7 +260,7 @@ export class LevelView {
         C.setXYZ(k, v * 0.98, v * 0.99, v * 1.03);
       }
     }
-    const mat = (await this.mats.get(sc.mountains.mat)).clone();
+    const mat = (await this.mats.get(mt.mat)).clone();
     for (const k of ['map', 'normalMap', 'roughnessMap'] as const) {
       const src = mat[k];
       if (!src) continue;
@@ -230,11 +269,12 @@ export class LevelView {
       t.needsUpdate = true;
       mat[k] = t;
     }
-    mat.color.set(sc.mountains.tint);
+    mat.color.set(mt.tint);
+    if (near) mat.color.multiplyScalar(0.72);
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = 'mountains';
+    mesh.name = near ? 'mountains-near' : 'mountains';
     mesh.layers.set(SCENERY_LAYER);
-    mesh.rotation.y = sc.mountains.rotation ?? 0;
+    mesh.rotation.y = rotation;
     mesh.receiveShadow = false;
     mesh.castShadow = false;
     this.group.add(mesh);

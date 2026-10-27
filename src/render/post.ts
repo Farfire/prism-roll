@@ -75,6 +75,8 @@ export function makeGradeLUT(g: ThemeDef['grade']): LookupTexture {
   const sat = g.saturation ?? 1, con = g.contrast ?? 1, temp = g.temperature ?? 0;
   // temperature: warm (+) pushes red up / blue down
   const tr = 1 + temp * 0.08, tb = 1 - temp * 0.08;
+  const shTint = g.shadows ?? [0, 0, 0], hiTint = g.highlights ?? [0, 0, 0];
+  const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let b = 0; b < size; b++) for (let gg = 0; gg < size; gg++) for (let r = 0; r < size; r++) {
     let c = [r / (size - 1), gg / (size - 1), b / (size - 1)];
     c = [c[0] * tr, c[1], c[2] * tb];
@@ -85,6 +87,10 @@ export function makeGradeLUT(g: ThemeDef['grade']): LookupTexture {
     });
     // contrast around mid grey (in display space)
     c = c.map((v) => (v - 0.5) * con + 0.5);
+    // split toning: cool shadows, warm highlights (warm/cool separation between light and shade)
+    const l0 = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const ws = 1 - smooth(0.05, 0.55, l0), wh = smooth(0.4, 0.95, l0);
+    c = c.map((v, i) => v + ws * shTint[i] + wh * hiTint[i]);
     const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     c = c.map((v) => Math.min(1, Math.max(0, l + (v - l) * sat)));
     const o = (r + gg * size + b * size * size) * 4;

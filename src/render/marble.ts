@@ -130,13 +130,13 @@ export class MarbleView {
     const glass = (tint: string, att: string, attD: number, disp: number, ior = 1.5): THREE.MeshPhysicalMaterial =>
       new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(tint), metalness: 0, roughness: 0.02, transmission: 1, thickness: r * 1.6, ior,
-        dispersion: disp, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env, envMapIntensity: 1.25,
+        dispersion: disp, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env, envMapIntensity: 1.6,
         attenuationColor: new THREE.Color(att), attenuationDistance: attD, specularIntensity: 1,
       });
     switch (id) {
       case 'catseye': {
         mat = glass('#ffffff', '#f0fcff', 3.0, 3.5);
-        this.addVanes(['#ff5a14', '#ffb52e', '#e8261c', '#ff8a1e'], 4);
+        this.addVanes(['#ff5a14', '#ffb52e', '#e8261c'], 3);
         this.addBubbles(5, 0.012);
         break;
       }
@@ -189,7 +189,7 @@ export class MarbleView {
 
   /** Twisted cat's-eye vanes (opaque, so they refract through the transmissive shell). */
   private addVanes(colors: string[], count: number): void {
-    const r = PHYS.radius * 0.78;
+    const r = PHYS.radius * 0.66;
     for (let v = 0; v < count; v++) {
       const segU = 24, segV = 6;
       const pos: number[] = [], idx: number[] = [];
@@ -198,7 +198,7 @@ export class MarbleView {
         const t = i / segU; // along the vane, through the centre
         const y = (t - 0.5) * 2 * r;
         // narrow, tapered vane (a classic cat's-eye ribbon) inside clear glass
-        const halfW = Math.sqrt(Math.max(0, r * r - y * y)) * 0.34 * (0.6 + 0.4 * Math.sin(t * Math.PI));
+        const halfW = Math.sqrt(Math.max(0, r * r - y * y)) * 0.2 * (0.55 + 0.45 * Math.sin(t * Math.PI));
         const twist = phase + (t - 0.5) * 2.6;
         for (let j = 0; j <= segV; j++) {
           const s = (j / segV) * 2 - 1;
@@ -267,15 +267,15 @@ export class MarbleView {
       this.shadow.quaternion.copy(_q);
       const size = r * (2.4 + h * 0.35);
       this.shadow.scale.set(size, size, 1);
-      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32 + 0.5 * s * s;
+      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.5 * s * s;
       // caustic: focused light beside the shadow, offset from it toward the sun
       const away = _v.copy(sunDir).multiplyScalar(-1).projectOnPlane(ground.normal);
       const sunUp = Math.max(0.12, sunDir.dot(ground.normal));
       const shadowLen = Math.min(3.5, (r / sunUp) * Math.sqrt(1 - sunUp * sunUp)) + h * 0.2;
       this.caustic.visible = sunDir.dot(ground.normal) > 0.03 && this.skin !== 'chrome' && this.skin !== 'obsidian' && this.skin !== 'molten';
-      this.caustic.position.copy(ground.point).addScaledVector(away.normalize(), shadowLen * 0.55).addScaledVector(ground.normal, 0.005);
+      this.caustic.position.copy(ground.point).addScaledVector(away.normalize(), shadowLen * 0.42).addScaledVector(ground.normal, 0.005);
       this.caustic.quaternion.copy(_q);
-      const cs = r * (1.1 + h * 0.4);
+      const cs = r * (0.62 + h * 0.35);
       this.caustic.scale.set(cs, cs * (1 + (1 - sunUp) * 0.8), 1);
       (this.caustic.material as THREE.MeshBasicMaterial).opacity = 0.75 * s;
     } else {

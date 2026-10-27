@@ -39,10 +39,9 @@ pieces.push({ kind: 'spire', pos: [0, -1.5, -73.6], radius: 3.2, depth: 16, aspe
 // Narrowing path → beam
 pieces.push({
   kind: 'track', points: [{ p: [0, 0, -79.2], w: 4.6 }, { p: [0, 0, -89], w: 2.6 }, { p: [0, 0, -98], w: 1.1 }],
-  width: 4.6, mat: 'travertine', lip: 'brass', lipHeight: 0.12, underside: { kind: 'piers', spacing: 9, depth: 30, mat: 'travertineAged' },
+  width: 4.6, mat: 'travertine', lip: 'brass', lipHeight: 0.12, underside: { kind: 'keel' },
 });
-pieces.push({ kind: 'track', points: [{ p: [0, 0, -98] }, { p: [0, 0, -113] }], width: 1.0, thickness: 0.5, mat: 'travertine', lip: false, step: 0.6 });
-for (const z of [-101, -106, -111]) pieces.push({ kind: 'column', pos: [0, -24, z], height: 23.5, radius: 0.3, mat: 'travertineAged', capital: true, collide: false });
+pieces.push({ kind: 'track', points: [{ p: [0, 0, -98] }, { p: [0, 0, -113] }], width: 1.0, thickness: 0.5, mat: 'travertine', lip: false, step: 0.6, underside: { kind: 'keel' } });
 // End platform
 pieces.push({ kind: 'block', pos: [0, -0.6, -115.5], size: [4.4, 1.2, 5], mat: 'travertine', bevel: 0.04 });
 pieces.push({ kind: 'spire', pos: [0, -1.25, -115.5], radius: 2.6, depth: 13, aspect: 1.2, mat: 'rock', seed: 9 });
@@ -69,9 +68,10 @@ pendZ.forEach((z, i) => {
     type: 'pendulum', pos: [0, 5.4, z], axis: [0, 0, 1], amplitude: 56, period: 3.0, phase: i * 0.75,
     blocks: [
       { pos: [0, 0, 0], size: [0.5, 0.5, 0.6], mat: 'brass', bevel: 0.08 },
-      { pos: [0, -3.1, 0], size: [0.14, 6.0, 0.14], mat: 'brass', bevel: 0.03 },
-      { pos: [0, -6.25, 0], size: [1.3, 1.3, 1.3], mat: 'brass', bevel: 0.22 },
+      { pos: [0, -3.1, 0], size: [0.2, 6.0, 0.2], mat: 'brass', bevel: 0.05 },
+      { pos: [0, -6.25, 0], size: [1.3, 1.3, 1.3], mat: '__collision' },
     ],
+    bob: { offset: [0, -6.25, 0], radius: 0.78, height: 1.5 },
   });
 });
 // Risky shortcut ledge outside the pendulums' sweep
@@ -96,13 +96,13 @@ export const goldenCauseway: LevelDef = {
     exposure: 1.0,
     sunIntensity: 4.2,
     sunColor: '#ffc98a',
-    envIntensity: 1.0,
+    envIntensity: 0.82,
     fogColor: '#e2b88f',
-    fogDensity: 0.0008,
+    fogDensity: 0.00055,
     fogHeight: -12,
     fogFalloff: 0.011,
     clouds: { height: -32, thickness: 70, coverage: 0.56, color: '#ffe9d2', density: 1.0 },
-    grade: { lift: [-0.012, -0.002, 0.022], gamma: [1.03, 1.0, 0.98], gain: [1.06, 1.0, 0.92], saturation: 1.12, contrast: 1.12, temperature: 0.25 },
+    grade: { lift: [-0.018, -0.004, 0.03], gamma: [1.03, 1.0, 0.97], gain: [1.07, 1.0, 0.9], saturation: 1.1, contrast: 1.2, temperature: 0.2, shadows: [-0.035, 0.0, 0.045], highlights: [0.03, 0.01, -0.03] },
     accent: '#ffcf87',
     music: 'causeway',
     ambient: 'motes',
