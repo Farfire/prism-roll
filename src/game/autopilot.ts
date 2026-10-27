@@ -59,7 +59,7 @@ export class Autopilot {
       const sx = wp.p[0] - prev.p[0], sy = wp.p[1] - prev.p[1], sz = wp.p[2] - prev.p[2];
       const L2 = sx * sx + sy * sy + sz * sz;
       const t = ((px - prev.p[0]) * sx + (py - prev.p[1]) * sy + (pz - prev.p[2]) * sz) / Math.max(1e-6, L2);
-      passed = t > 1 && !wp.jump && !wp.wait;
+      passed = t > 1 && !wp.jump && !wp.wait && wp.r === undefined; // explicit radius = must reach (gems)
     }
     const r = wp.r ?? 1.0;
     if ((dist < r && vert < 2.2) || passed) {

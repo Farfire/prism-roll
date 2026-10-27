@@ -335,39 +335,39 @@ export function makePlaque(title: string, text: string, frame: THREE.Material): 
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
   const grd = g.createLinearGradient(0, 0, 0, H);
-  grd.addColorStop(0, '#f4ede2'); grd.addColorStop(1, '#ddd2c0');
+  grd.addColorStop(0, '#2b2724'); grd.addColorStop(1, '#171412');
   g.fillStyle = grd;
   g.fillRect(0, 0, W, H);
   // subtle veins
-  g.strokeStyle = 'rgba(120,110,100,0.12)';
+  g.strokeStyle = 'rgba(255,240,220,0.06)';
   for (let i = 0; i < 9; i++) { g.lineWidth = 1 + i % 3; g.beginPath(); g.moveTo(0, i * 60 + 10); g.bezierCurveTo(300, i * 55 + 80, 700, i * 70 - 40, W, i * 62 + 30); g.stroke(); }
-  g.strokeStyle = 'rgba(150,110,50,0.9)';
+  g.strokeStyle = 'rgba(214,170,96,0.95)';
   g.lineWidth = 6;
   g.strokeRect(28, 28, W - 56, H - 56);
   g.textAlign = 'center';
   // engraved look: dark text with a light offset highlight
   const engrave = (s: string, y: number, font: string, color: string) => {
     g.font = font;
-    g.fillStyle = 'rgba(255,255,255,0.7)';
-    g.fillText(s, W / 2 + 2, y + 2);
+    g.fillStyle = 'rgba(0,0,0,0.6)';
+    g.fillText(s, W / 2 + 3, y + 3);
     g.fillStyle = color;
     g.fillText(s, W / 2, y);
   };
-  engrave(title.toUpperCase(), 150, '600 72px Cinzel, serif', '#5a4220');
+  engrave(title.toUpperCase(), 180, '700 104px Cinzel, serif', '#f0c97e');
   const words = text.split(' ');
-  let line = '', y = 260;
-  g.font = '400 46px Inter, sans-serif';
+  let line = '', y = 300;
+  g.font = '500 58px Inter, sans-serif';
   for (const w of words) {
     const test = line ? line + ' ' + w : w;
-    if (g.measureText(test).width > W - 160) { engrave(line, y, '400 46px Inter, sans-serif', '#3d342c'); line = w; y += 62; }
+    if (g.measureText(test).width > W - 140) { engrave(line, y, '500 58px Inter, sans-serif', '#e9dccb'); line = w; y += 74; }
     else line = test;
   }
-  if (line) engrave(line, y, '400 46px Inter, sans-serif', '#3d342c');
+  if (line) engrave(line, y, '500 58px Inter, sans-serif', '#e9dccb');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const grp = new THREE.Group();
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0 }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.35 }));
   face.position.z = 0.051;
   const slab = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.12, 0.1), frame);
   face.receiveShadow = true;
