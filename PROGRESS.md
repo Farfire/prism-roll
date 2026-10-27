@@ -8,23 +8,20 @@ Resuming? Read this file, run `git log --oneline | head -20`, run `npm run test:
 - ✅ 2. Vertical slice (Golden Causeway at full quality) + first `.app`. The art-director review is addressed (QA_LOG). Open from it: volumetric cloud towers, god rays, life.
 - ✅ 3. Gameplay loop: menus (main/level select/marbles/settings/pause/finish), save v2 with migration, medals, skin unlocks, ghosts, intro flyover, replays. Autopilot plus golden replay for level 2. Packaged E2E 15/15. v0.3.0.
 - ✅ 4. VFX + audio. GPU particles (`src/render/particles.ts`, analytic motion, ring buffers) and the VFX director (`src/render/vfx.ts`). Procedural Web Audio (`src/audio/audio.ts`): rolling loop, one-shots, generative score per mood, ambience, spatial one-shots, ducking. Not done: soft-particle depth fade, particles receiving shadows, motion blur.
-- ⏳ 5. Levels: 3 of 8 done, each with a clean golden replay and par times: 1 Dawn Atelier, 2 Golden Causeway, 3 Red Canyon. Remaining: 4 Floating Gardens, 5 Clockwork Cathedral, 6 Crystal Depths, 7 Rain City, 8 Starfall.
-- ✅ 6. Packaging: icon (`build/icon.icns` from the marble shot), README.md and LICENSES.md done. The E2E verifies offline (no non-local requests).
-- ❌ 7. QA + polish passes, perf, soak
+- ✅ 5. All 8 levels, each with a clean autopilot golden replay (CI-verified) and par times: 1 Dawn Atelier, 2 Golden Causeway, 3 Red Canyon, 4 Floating Gardens, 5 Clockwork Cathedral, 6 Crystal Depths, 7 Rain City, 8 Starfall.
+- ✅ 6. Packaging: icon, README, LICENSES; the E2E verifies offline (no non-local requests).
+- ⏳ 7. QA + polish: art-director review #2 and polish pass 1 done (QA_LOG). Per-level fuzz (10,000 s each) passes. The soak tool found leaks; they are fixed except 2 textures per level load. Remaining: polish passes 2–3, the perf table, a full 15-minute soak, and manual-style checks.
 
 ## Now
-v0.4.0 has 3 levels, the full menus and loop, VFX and audio. Next: more levels (4 → 8).
-Perf (visible fullscreen 1512×982 pt @2x, golden replay of level 2): High avg 13.0 ms (77 fps) p95 17.6 p99 32. Medium avg 9.8 ms (102 fps) p99 28. The p99 comes from unexplained 28–35 ms clusters around the colonnade, while moving only (QA_LOG 2026-10-27 has the investigation; tools: `tools/ab.mjs`, `tools/profile.mjs`, `spikeLog`).
+Phase 7 (QA and polish). Every level is playable from the menus. The latest packaged build is v0.4.0 (3 levels); build and release v0.5.0 with all 8.
 
 ## Next steps
-1. **Levels 4–8.** Copy the pattern of `src/levels/l3-red-canyon.ts`: pieces, movers, theme, autopilot waypoints and shots. Then `PRISM_LEVEL=<id> PRISM_TRACE=1 npm run record` until the run is clean (no respawns). Set par from the time (×1.02/1.15/1.4), add the level to `src/levels/index.ts` and `tools/levels.json`, write a thumbnail with `sips -Z 640 -s format jpeg shots/high/<id>--<shot>.png --out public/thumbs/<id>.jpg`, and review the screenshots.
-   - Mechanics still unused in levels: rotate/path/piston/trapdoor/collapse movers, fans, bumpers, ice, bouncy, gravity surfaces, all four power-ups (Feather Fall, Super Jump, Super Speed, Time Freeze).
-   - Autopilot tips: waypoints with an explicit `r` must be reached (use them for gems), `jump: true` + `speed` for gaps, `wait` to time movers.
-   - Theme tips: HDRI skyScale varies a lot (sunrise 0.26, so set envIntensity ≈ 4). A mountain ring closer than 800 units makes canyon walls.
-2. Perf: resolve the colonnade spike clusters (p99 target < 20 ms on High).
-3. Art: volumetric cloud towers near the course, birds, cloud-buried mountain bases, the overview horizon seam. The glass marble still reads greyish up close.
-4. Phase 7: 3 visual polish passes with the art-director subagent across all levels, a 15-minute soak (restarts and level switches, heap stable), and checks for resize, focus loss, gamepad hot-plug and restart spam.
-5. Motion blur is not implemented. Its toggle is hidden from Settings; the `motionBlur` setting is kept in the save.
+1. Build `npm run build:mac`, run `node tools/e2e.mjs` (17 checks), then tag and release v0.5.0 (all 8 levels).
+2. Perf: run `node tools/perf.mjs --quality high --uncapped --visible --fullscreen` for all levels and record the table here. The colonnade spike clusters in level 2 are still unexplained (QA_LOG); the High p99 target is < 20 ms.
+3. Art, open items from review #2: a roof and dark interior for Clockwork Cathedral (light only through rose windows); a Starfall sky (indigo gradient, stars, aurora, planet limb); triplanar mapping on spires (stretching); a lit edge chamfer; walnut grain and brass roughness; the marble's rim/Fresnel and inner glow; canyon wall strata in Red Canyon; waterfalls, trees and birds in Floating Gardens.
+4. Run a 15-minute soak (`node tools/soak.mjs --minutes 15`) and track down the remaining 2-texture-per-load leak.
+5. Manual-style checks (§12.5): window resize, fullscreen toggle, focus-loss auto-pause, gamepad hot-plug (`input.virtualPad`), rapid restart spam, pausing mid-air, respawning with a power-up active. Script them in tools/e2e.mjs.
+6. Motion blur is not implemented. Its toggle is hidden from Settings; the `motionBlur` setting is kept in the save. There are no soft-particle depth fade and no shadowed particles yet.
 
 ## Tooling
 - `npm run record` re-records golden replays with the autopilot (`PRISM_LEVEL=<id>` for one level). `tests/sim/replays.test.ts` (CI) asserts each one finishes with all gems, bit-identical.
@@ -76,6 +73,12 @@ Perf (visible fullscreen 1512×982 pt @2x, golden replay of level 2): High avg 1
 - **Automated runs are muted** (`?mute=1` when PRISM_TEST=1). The autoplay policy allows audio without a gesture.
 - **Golden replays must be clean** (no respawns). Waypoints with an explicit radius must be reached (no 'passed' shortcut).
 - **Red Canyon walls are a close mountain ring** (distance 120). Close rings sample the noise off-origin (offset 4000), because the lattice origin is flat.
+
+## Decisions (levels)
+- **Autopilot timing for movers**: `at` (hold until the timer reaches t) and `ride` (no input while carried). Shuttle timings are computed from the path mover's formula: it rests at its start for world t ∈ [−0.28, 0.28] mod period, and timer = world − 2.4. `PRISM_TUNE=<id> npx vitest run tests/sim/tune.test.ts` greedily tunes `at: 0` waypoints.
+- **Level design adjustments for the landing bounce** (restitution 0.5): stepping stones and pedestals are at least 4 deep, and boost landings have a parapet backstop.
+- **Gravity sections always end on a gravity-surface floor facing up**, because gravity only changes on gravity surfaces.
+- **Rain City windows**: a world-space window lattice shader on vertical faces (special 'windows').
 
 ## Known bugs
 - `manifest.json`: qwantani_dusk_2 and wasteland_clouds have a null skyScale (log of zero in the exposure pass). Fix in fetch-assets before using them.

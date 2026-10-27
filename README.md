@@ -27,6 +27,21 @@ Download the `.dmg` from the GitHub releases, or build it yourself (below), then
 
 Menus work with the mouse, the arrow keys with Enter/Esc, or the gamepad's d-pad with A/B.
 
+### Courses
+
+| # | Course | Features |
+|---|---|---|
+| 1 | Dawn Atelier | Tutorial: white marble and brass at sunrise, hint plaques, a first gap |
+| 2 | Golden Causeway | Travertine arches at golden hour, staircase, a narrowing beam, pedestal gaps, pendulums |
+| 3 | Red Canyon | Sandstone half-pipe, boost pads, banked turn, a boulder chute, a boosted gap |
+| 4 | Floating Gardens | Grassy islands, Super Jump, a Feather Fall glide shortcut, stepping stones |
+| 5 | Clockwork Cathedral | A shuttle platform, a sweeping arm, crusher pistons, collapsing tiles, giant gears |
+| 6 | Crystal Depths | Gravity stone: roll up a quarter-pipe onto a wall over a chasm; an ice bridge |
+| 7 | Rain City | Night rooftops: a boost chain, slick wet steel, a narrow beam, a Super Speed street jump |
+| 8 | Starfall | The finale: every mechanic, three checkpoints, a Super Jump into the finish |
+
+Each course has an optional skill shortcut. Courses unlock in order.
+
 ### Rules
 
 - Collect **all gems** to unlock the finish portal, then roll into it.

@@ -84,6 +84,8 @@ export const starfall: LevelDef = {
     ambient: 'meteors',
     bloom: 0.65,
     godrays: 0.8,
+    night: 0.7,
+    aurora: 0.45,
     scenery: { mountains: { distance: 1800, depth: 2200, base: -120, height: 640, mat: 'slate', tint: '#6a6488', rotation: 0.9 } },
   },
   start: { pos: [0, 0, 3], yaw: 0 },

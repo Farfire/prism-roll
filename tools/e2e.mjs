@@ -62,6 +62,46 @@ try {
   check('golden replay finishes in the renderer', s4.state === 'finished' && s4.gems === s4.totalGems, `state=${s4.state} gems=${s4.gems}/${s4.totalGems} t=${Number(s4.time).toFixed(2)}`);
   await page.evaluate(() => { window.__prism.fixedDt = 0; });
 
+  // §12.5 manual-style checks
+  await page.evaluate(() => window.__prism.play.restart(true));
+  await frames(page, 10);
+  // window resize: the canvas follows and keeps rendering
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 640));
+  await frames(page, 20);
+  const sz = await page.evaluate(() => [window.innerWidth, document.getElementById('view').width]);
+  check('resize: canvas follows the window', sz[0] < 1100 && sz[1] > 0, `inner ${sz[0]} canvas ${sz[1]}`);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 720));
+  // rapid restart spam: 20 restarts in quick succession leave a sane state
+  for (let i = 0; i < 20; i++) await page.evaluate(() => window.__prism.play.restart(true));
+  await frames(page, 10);
+  const sr = await page.evaluate(() => window.__prism.state());
+  check('restart spam: clean state', sr.state === 'playing' && sr.respawns === 0 && Math.abs(sr.pos[2] - 3) < 0.6, `tick=${sr.tick}`);
+  // pause mid-air: the marble freezes in the air and resumes
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(150);
+  await page.evaluate(() => { window.__prism.play.paused = true; });
+  const y0p = (await page.evaluate(() => window.__prism.state())).pos[1];
+  await page.waitForTimeout(400);
+  const y1p = (await page.evaluate(() => window.__prism.state())).pos[1];
+  await page.evaluate(() => { window.__prism.play.paused = false; });
+  await page.waitForTimeout(600);
+  const y2p = (await page.evaluate(() => window.__prism.state())).pos[1];
+  check('pause mid-air freezes and resumes', y0p > 0.35 && Math.abs(y1p - y0p) < 1e-6 && y2p < y0p, `y ${y0p.toFixed(2)} → ${y1p.toFixed(2)} → ${y2p.toFixed(2)}`);
+  // respawn while a power-up is held: the slot is restored to the checkpoint's state, no crash
+  await page.evaluate(() => { const s = window.__prism.play.session; s.slot = 'superJump'; s.featherUntil = s.tick + 1000; window.__prism.play.requestRespawn(); });
+  await frames(page, 10);
+  const pr = await page.evaluate(() => { const s = window.__prism.play.session; return { slot: s.slot, feather: s.tick < s.featherUntil, respawns: s.respawns }; });
+  check('respawn with a power-up active', pr.respawns >= 1 && !pr.feather, JSON.stringify(pr));
+  // gamepad hot-plug (virtual pad): stick input rolls the marble, unplug stops it
+  await page.evaluate(() => window.__prism.play.restart(true));
+  await frames(page, 5);
+  const gz0 = (await page.evaluate(() => window.__prism.state())).pos[2];
+  await page.evaluate(() => { window.__prism.input.virtualPad = { axes: [0, -1, 0, 0], buttons: [] }; });
+  await page.waitForTimeout(900);
+  await page.evaluate(() => { window.__prism.input.virtualPad = null; });
+  const gz1 = (await page.evaluate(() => window.__prism.state())).pos[2];
+  const dev = await page.evaluate(() => window.__prism.input.lastDevice);
+  check('gamepad hot-plug drives the marble', gz1 < gz0 - 1.5 && dev === 'pad', `Δz=${(gz1 - gz0).toFixed(2)} device=${dev}`);
   check('offline: no network requests', remote.length === 0, remote.slice(0, 3).join(' '));
   const bad = logs.filter((l) => l.type === 'error' || l.type === 'pageerror' || l.type === 'warning');
   check('no console errors or warnings', bad.length === 0, bad.slice(0, 3).map((b) => b.text.slice(0, 160)).join(' | '));
@@ -87,6 +127,12 @@ try {
     await p2.keyboard.press('Enter');
     await p2.waitForFunction(() => window.__prism.state().state === 'playing', null, { timeout: 10000 });
     check('intro skips into the countdown and GO', true);
+    await app2.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.dispatchEvent(new Event('blur'))"));
+    await frames(p2, 5);
+    const fb = await p2.evaluate(() => window.__prism.mode);
+    check('focus loss auto-pauses', fb === 'paused', fb);
+    if (fb === 'paused') await p2.evaluate(() => window.__prism.resume());
+    await frames(p2, 5);
     await p2.evaluate(() => window.__prism.pause());
     const paused = await p2.evaluate(() => [window.__prism.mode, window.__prism.menus.current]);
     check('pause menu opens', paused[0] === 'paused' && paused[1] === 'pause', paused.join('/'));

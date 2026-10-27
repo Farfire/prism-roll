@@ -203,6 +203,9 @@ export interface ThemeDef {
   ambient: 'motes' | 'petals' | 'sand' | 'rain' | 'fireflies' | 'snow' | 'embers' | 'leaves' | 'meteors';
   bloom?: number;
   godrays?: number;
+  /** Star field strength (night skies) and aurora strength. */
+  night?: number;
+  aurora?: number;
   scenery?: SceneryDef;
 }
 

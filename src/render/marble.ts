@@ -132,6 +132,8 @@ export class MarbleView {
         color: new THREE.Color(tint), metalness: 0, roughness: 0.02, transmission: 1, thickness: r * 1.6, ior,
         dispersion: disp, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env, envMapIntensity: 1.6,
         attenuationColor: new THREE.Color(att), attenuationDistance: attD, specularIntensity: 1,
+        // a soft rim at grazing angles so the outline holds against bright floors
+        sheen: 0.5, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.35,
       });
     switch (id) {
       case 'catseye': {

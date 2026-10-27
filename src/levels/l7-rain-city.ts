@@ -3,7 +3,7 @@ import type { LevelDef, Piece } from '../level/types';
 // Rain City — a speed run across rain-soaked rooftops at night, high above a city sunk in cloud.
 // Wet stone with puddles, slick wet steel, chains of boost pads, a street to leap, a long narrow
 // beam taken at speed, and a final gap only Super Speed can clear.
-// Skill shortcut: skip the beam by boosting off roof B with Super Speed straight to roof C.
+// Skill shortcut: a narrow girder from the boost descent straight to roof B, skipping the turn.
 
 const pieces: Piece[] = [];
 
@@ -26,6 +26,8 @@ pieces.push({
   kind: 'track', points: [{ p: [0, 14, -36] }, { p: [0, 13.7, -44] }, { p: [-6, 13.3, -50], bank: -14 }, { p: [-14, 12.9, -52] }, { p: [-22, 12.6, -52] }, { p: [-30, 12.5, -52] }],
   width: 5, mat: 'wetSteel', surface: 'ice', lip: 'basalt', lipHeight: 0.6, lipWidth: 0.4, underside: { kind: 'keel' },
 });
+// Shortcut girder (narrow, unwalled) from the descent's left edge down to roof B
+pieces.push({ kind: 'track', points: [{ p: [-2.3, yAt(-28), -28] }, { p: [-18, 12.8, -40] }, { p: [-34.4, 10, -52] }], width: 0.85, thickness: 0.35, mat: 'wetSteel', lip: false, step: 0.5, underside: { kind: 'keel' } });
 // Roof B across a street (top 10)
 roof(-42, 10, -52, 16, 12);
 // Long narrow beam to roof C
@@ -76,6 +78,7 @@ export const rainCity: LevelDef = {
     ambient: 'rain',
     bloom: 0.8,
     godrays: 0.2,
+    night: 0.5,
     scenery: { mountains: { distance: 1400, depth: 1600, base: -100, height: 360, mat: 'slate', tint: '#3a4050', rotation: 2.4 } },
   },
   start: { pos: [0, 20, 3], yaw: 0 },

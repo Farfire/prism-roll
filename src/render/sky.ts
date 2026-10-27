@@ -135,6 +135,10 @@ uniform float uIntensity;
 uniform float uSunDisk;
 uniform vec3 uBelow;
 uniform float uCloudsOn;
+uniform float uNight;
+uniform float uAurora;
+
+float sk_hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 
 vec3 decode(vec3 e) {
   e = pow(e, vec3(2.2));
@@ -161,6 +165,28 @@ void main() {
   float cs = dot(d, uSunDir);
   float disk = smoothstep(0.99996, 0.99999, cs);
   col += uSunColor * (disk * uSunDisk + pow(max(cs, 0.0), 900.0) * 6.0 + pow(max(cs, 0.0), 60.0) * 0.35);
+  // night: a star field (twinkling, fading toward the horizon)
+  if (uNight > 0.0) {
+    vec3 sp = d * 380.0;
+    vec3 cell = floor(sp);
+    float h = sk_hash(cell);
+    vec3 off = vec3(sk_hash(cell + 1.3), sk_hash(cell + 2.7), sk_hash(cell + 5.1)) - 0.5;
+    float dist = length(fract(sp) - 0.5 - off * 0.6);
+    float star = step(0.985, h) * smoothstep(0.16, 0.0, dist) * (0.4 + 0.6 * sk_hash(cell + 9.9));
+    star *= 0.75 + 0.25 * sin(uTime * (1.0 + h * 4.0) + h * 60.0);
+    float milky = pow(max(0.0, 1.0 - abs(dot(d, normalize(vec3(0.4, 0.55, -0.73))))), 6.0) * 0.06;
+    col += (vec3(star) * vec3(0.9, 0.95, 1.1) * 2.2 + vec3(0.55, 0.6, 0.9) * milky) * uNight * smoothstep(0.02, 0.25, d.y);
+  }
+  // aurora: slow green-violet curtains high in the sky
+  if (uAurora > 0.0 && d.y > 0.05) {
+    float a = atan(d.z, d.x);
+    float centre = 0.34 + 0.07 * sin(a * 2.0 + uTime * 0.05) + 0.03 * sin(a * 5.3 - uTime * 0.08);
+    float band = exp(-pow(d.y - centre, 2.0) / 0.006);
+    float rays = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(a * 46.0 + sin(a * 9.0 + uTime * 0.2) * 3.0 + uTime * 0.15), 3.0);
+    float top = smoothstep(centre - 0.02, centre + 0.09, d.y);
+    vec3 ac = mix(vec3(0.15, 1.0, 0.55), vec3(0.65, 0.3, 1.0), top);
+    col += ac * band * rays * uAurora * (0.6 + 0.4 * sin(a * 1.3 + uTime * 0.03));
+  }
   // volumetric cloud sea
   if (uCloudsOn > 0.5) {
     vec4 cl = texture2D(uClouds, vUv);
@@ -170,6 +196,8 @@ void main() {
 }`;
 
 export interface SkyParams {
+  night?: number;
+  aurora?: number;
   sky: THREE.Texture;
   hdriRot: number;
   skyK: number;
@@ -250,6 +278,8 @@ export class Sky {
         uSunDisk: { value: 400 },
         uBelow: { value: p.below.clone() },
         uCloudsOn: { value: 1 },
+        uNight: { value: p.night ?? 0 },
+        uAurora: { value: p.aurora ?? 0 },
       },
       depthTest: false,
       depthWrite: false,

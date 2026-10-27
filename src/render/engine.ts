@@ -137,6 +137,7 @@ export class Engine {
       intensity: envScale, sunDir: this.sunDir, sunColor: this.sunColor.clone().multiplyScalar(theme.sunIntensity ?? 4),
       haze, below: haze.clone().multiplyScalar(0.9), cloudTop: cl.height, cloudThickness: cl.thickness, coverage: cl.coverage,
       density: cl.density ?? 1, cloudColor: new THREE.Color(cl.color ?? '#ffffff'), ambient: haze.clone().multiplyScalar(0.9),
+      night: theme.night, aurora: theme.aurora,
     });
     this.sky.cloudScale = this.quality.cloudScale;
     this.sky.cloudSteps = this.quality.cloudSteps;

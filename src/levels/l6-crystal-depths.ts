@@ -85,6 +85,7 @@ export const crystalDepths: LevelDef = {
     ambient: 'fireflies',
     bloom: 0.75,
     godrays: 0.4,
+    night: 1,
     // cavern walls: a close, tall ring of dark rock
     scenery: { mountains: { distance: 90, depth: 360, base: -80, height: 320, mat: 'rock', tint: '#4a4458', rotation: 1.0 } },
   },
