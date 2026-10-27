@@ -10,7 +10,7 @@ Resuming? Read this file, run `git log --oneline | head -20`, run `npm run test:
 - ✅ 4. VFX + audio. GPU particles (`src/render/particles.ts`, analytic motion, ring buffers) and the VFX director (`src/render/vfx.ts`). Procedural Web Audio (`src/audio/audio.ts`): rolling loop, one-shots, generative score per mood, ambience, spatial one-shots, ducking. Not done: soft-particle depth fade, particles receiving shadows, motion blur.
 - ✅ 5. All 8 levels, each with a clean autopilot golden replay (CI-verified) and par times: 1 Dawn Atelier, 2 Golden Causeway, 3 Red Canyon, 4 Floating Gardens, 5 Clockwork Cathedral, 6 Crystal Depths, 7 Rain City, 8 Starfall.
 - ✅ 6. Packaging: icon, README, LICENSES; the E2E verifies offline (no non-local requests).
-- ⏳ 7. QA + polish: art-director review #2 and polish pass 1 done (QA_LOG). Per-level fuzz (10,000 s each) passes. The soak tool found leaks; they are fixed except 2 textures per level load. Remaining: polish passes 2–3, the perf table, a full 15-minute soak, and manual-style checks.
+- ⏳ 7. QA + polish: art-director review #2 and polish pass 1 are done (QA_LOG). Per-level fuzz (10,000 s each) passes. The 15-minute soak ran (216 loads); every leak it found is fixed, and texture and geometry counts are now identical on each revisit of a level. The perf table and the manual-style checks are done. Remaining: polish passes 2–3 (review #3 running), and the High p99 frame-pacing issue.
 
 ## Now
 Phase 7 (QA and polish). v0.5.0 is released with all 8 levels; the packaged E2E passes 23/23.
@@ -31,9 +31,10 @@ Every level hits the same p99 of about 30 ms, independent of triangle count (305
 
 ## Next steps
 1. ✅ v0.5.0 is built and released, with E2E 23/23 (including the §12.5 checks: resize, restart spam, pause mid-air, respawn with a power-up, gamepad hot-plug, focus-loss pause).
+1b. Session 2026-10-27 morning: leaks fixed (sky JPG, marble cube PMREM, InstancedMesh buffers, power-up icons), vaulted cathedral roof and rose window, lit edge chamfer (curvature mask in materials.ts). Packaged E2E 23/23.
 2. Perf: run `node tools/perf.mjs --quality high --uncapped --visible --fullscreen` for all levels and record the table here. The colonnade spike clusters in level 2 are still unexplained (QA_LOG); the High p99 target is < 20 ms.
-3. Art, open items from review #2: a roof and dark interior for Clockwork Cathedral (light only through rose windows); a Starfall sky (indigo gradient, stars, aurora, planet limb); triplanar mapping on spires (stretching); a lit edge chamfer; walnut grain and brass roughness; the marble's rim/Fresnel and inner glow; canyon wall strata in Red Canyon; waterfalls, trees and birds in Floating Gardens.
-4. Run a 15-minute soak (`node tools/soak.mjs --minutes 15`) and track down the remaining 2-texture-per-load leak.
+3. Art, open items from review #2: ✅ cathedral roof, rose window and windows-only light; ✅ lit edge chamfer; a Starfall sky (indigo gradient, stars, aurora, planet limb); triplanar mapping on spires (stretching); walnut grain and brass roughness; the marble's rim/Fresnel and inner glow; canyon wall strata in Red Canyon; waterfalls, trees and birds in Floating Gardens.
+4. ✅ Soak done, no leaks left. To recheck: `node tools/soak.mjs --minutes 15`.
 5. Manual-style checks (§12.5): window resize, fullscreen toggle, focus-loss auto-pause, gamepad hot-plug (`input.virtualPad`), rapid restart spam, pausing mid-air, respawning with a power-up active. Script them in tools/e2e.mjs.
 6. Motion blur is not implemented. Its toggle is hidden from Settings; the `motionBlur` setting is kept in the save. There are no soft-particle depth fade and no shadowed particles yet.
 
@@ -93,6 +94,10 @@ Every level hits the same p99 of about 30 ms, independent of triangle count (305
 - **Level design adjustments for the landing bounce** (restitution 0.5): stepping stones and pedestals are at least 4 deep, and boost landings have a parapet backstop.
 - **Gravity sections always end on a gravity-surface floor facing up**, because gravity only changes on gravity surfaces.
 - **Rain City windows**: a world-space window lattice shader on vertical faces (special 'windows').
+
+## Decisions (phase 7)
+- **Clockwork Cathedral golden replay re-recorded** after adding the roof: new geometry changes the BVH and contact order, so the bit-exact replay diverged. The new clean run is 20.29 s (was 20.27 s); the par times are unchanged.
+- **Lit edge chamfer by curvature**: bevels are smooth-normal strips of radius 0.05–0.1, so `|fwidth(normal)| / |fwidth(pos)|` > ~5 isolates them from track profiles without new vertex attributes.
 
 ## Known bugs
 - `manifest.json`: qwantani_dusk_2 and wasteland_clouds have a null skyScale (log of zero in the exposure pass). Fix in fetch-assets before using them.
