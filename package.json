@@ -20,7 +20,7 @@
     "test:e2e": "node tools/e2e.mjs",
     "shots": "node tools/screenshots.mjs",
     "perf": "node tools/perf.mjs",
-    "record": "vitest run tests/sim/record.test.ts"
+    "record": "PRISM_RECORD=1 vitest run tests/sim/record.test.ts"
   },
   "devDependencies": {
     "@fontsource/cinzel": "^5.3.0",

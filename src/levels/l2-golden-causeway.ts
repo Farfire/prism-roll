@@ -50,7 +50,7 @@ pieces.push({ kind: 'spire', pos: [0, -1.25, -115.5], radius: 2.6, depth: 13, as
 const pedZ = [-122, -128, -134];
 pedZ.forEach((z, i) => {
   const top = -0.4 * (i + 1);
-  pieces.push({ kind: 'block', pos: [0, top - 0.5, z], size: [3, 1, 3], mat: 'travertine', bevel: 0.05, topMat: 'travertine' });
+  pieces.push({ kind: 'block', pos: [0, top - 0.5, z], size: [3.2, 1, 4], mat: 'travertine', bevel: 0.05, topMat: 'travertine' });
   pieces.push({ kind: 'spire', pos: [0, top - 1.05, z], radius: 1.9, depth: 7 + i * 2.5, mat: 'rock', seed: 11 + i, rotY: i * 40 });
 });
 
@@ -126,7 +126,7 @@ export const goldenCauseway: LevelDef = {
   pieces,
   movers,
   killY: -26,
-  par: { diamond: 34, gold: 38, silver: 46 },
+  par: { diamond: 27.5, gold: 31, silver: 37.7 }, // autopilot golden replay 26.95 s × 1.02 / 1.15 / 1.4
   autopilot: [
     { p: [0, 0, -5] },
     { p: [1.6, 0, -28], r: 0.6 },
@@ -137,10 +137,13 @@ export const goldenCauseway: LevelDef = {
     { p: [0, 0, -80] },
     { p: [0, 0, -97], speed: 0.8 },
     { p: [0, 0, -112], speed: 0.8 },
-    { p: [0, 0, -117.6], jump: true },
-    { p: [0, -0.4, -123.6], jump: true },
-    { p: [0, -0.8, -129.6], jump: true },
-    { p: [0, -1.2, -135.6], jump: true },
+    { p: [0, 0, -117.6], jump: true, speed: 0.3, r: 0.6 },
+    { p: [0, -0.4, -122], wait: 0.2, r: 0.5 },
+    { p: [0, -0.4, -123.6], jump: true, speed: 0.3, r: 0.6 },
+    { p: [0, -0.8, -128], wait: 0.2, r: 0.5 },
+    { p: [0, -0.8, -129.6], jump: true, speed: 0.3, r: 0.6 },
+    { p: [0, -1.2, -134], wait: 0.2, r: 0.5 },
+    { p: [0, -1.2, -135.6], jump: true, speed: 0.35, r: 0.6 },
     { p: [0, -1.6, -141] },
     { p: [2.0, -1.6, -149.3], r: 0.6 },
     { p: [0, -1.6, -168] },
