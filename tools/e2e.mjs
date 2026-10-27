@@ -136,7 +136,8 @@ try {
     await p2.evaluate(() => window.__prism.pause());
     const paused = await p2.evaluate(() => [window.__prism.mode, window.__prism.menus.current]);
     check('pause menu opens', paused[0] === 'paused' && paused[1] === 'pause', paused.join('/'));
-    await p2.keyboard.press('ArrowDown'); await p2.keyboard.press('ArrowDown'); await p2.keyboard.press('ArrowDown');
+    // Resume, Restart, Settings, Graphics panel, Quit to Menu
+    for (let k = 0; k < 4; k++) await p2.keyboard.press('ArrowDown');
     await p2.keyboard.press('Enter');
     await frames(p2, 10);
     const back = await p2.evaluate(() => [window.__prism.mode, window.__prism.menus.current]);
@@ -147,6 +148,36 @@ try {
     check('menu flow run', false, String(e));
   } finally {
     await app2.close();
+  }
+}
+// Graphics panel: F2 opens it while the game runs, effect switches apply live, and a preset change
+// reloads the app straight back into the same level with the panel open.
+{
+  const { app: app3, page: p3, logs: logs3 } = await launch({ packaged: !dev, quality: 'medium', width: 1280, height: 720 });
+  try {
+    await p3.waitForFunction(() => window.__prism?.state?.().loaded, null, { timeout: 120000 });
+    await p3.evaluate(() => window.__prism.playLevel('golden-causeway'));
+    await frames(p3, 30);
+    await p3.keyboard.press('F2');
+    await frames(p3, 5);
+    const open = await p3.evaluate(() => !document.querySelector('.gfx').classList.contains('hidden') && window.__prism.mode === 'play');
+    check('F2 opens the graphics panel without pausing', open);
+    await p3.getByText('Shadows', { exact: true }).click();
+    await frames(p3, 5);
+    const off = await p3.evaluate(() => window.__prism.engine.off.has('shadows') && window.__prism.engine.csm?.lights.every((l) => !l.castShadow));
+    check('panel switches effects live (shadows off)', off);
+    await p3.getByText('Shadows', { exact: true }).click();
+    await p3.getByText('Low', { exact: true }).click({ noWaitAfter: true });
+    await p3.waitForFunction(() => window.__prism?.state?.().loaded && window.__prism.engine.quality.name === 'low', null, { timeout: 120000 });
+    await frames(p3, 10);
+    const back = await p3.evaluate(() => [window.__prism.play?.level.def.id, window.__prism.mode, !document.querySelector('.gfx').classList.contains('hidden')]);
+    check('preset change reloads into the same level, panel open', back[0] === 'golden-causeway' && back[1] === 'play' && back[2], back.join('/'));
+    const bad3 = logs3.filter((l) => l.type === 'error' || l.type === 'pageerror' || l.type === 'warning');
+    check('graphics panel: no console errors or warnings', bad3.length === 0, bad3.slice(0, 3).map((b) => b.text.slice(0, 160)).join(' | '));
+  } catch (e) {
+    check('graphics panel run', false, String(e));
+  } finally {
+    await app3.close();
   }
 }
 failed = results.some((r) => !r.ok);

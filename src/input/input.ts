@@ -1,6 +1,6 @@
 // Unified input: keyboard, mouse (pointer lock) and gamepad mapped to game actions.
 
-export type Action = 'up' | 'down' | 'left' | 'right' | 'jump' | 'use' | 'restart' | 'respawn' | 'pause' | 'debug' | 'slowmo' | 'step' | 'confirm' | 'back';
+export type Action = 'up' | 'down' | 'left' | 'right' | 'jump' | 'use' | 'restart' | 'respawn' | 'pause' | 'debug' | 'gfx' | 'slowmo' | 'step' | 'confirm' | 'back';
 
 export const DEFAULT_KEYS: Record<Action, string[]> = {
   up: ['KeyW', 'ArrowUp'],
@@ -13,6 +13,7 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   respawn: ['Backspace', 'KeyQ'],
   pause: ['Escape'],
   debug: ['F3'],
+  gfx: ['F2'],
   slowmo: ['F4'],
   step: ['F5'],
   confirm: ['Enter', 'Space'],
@@ -97,7 +98,7 @@ export class Input {
   }
 
   private isGameKey(code: string): boolean {
-    return code.startsWith('Arrow') || code === 'Space' || code === 'Backspace' || code === 'F3' || code === 'F4' || code === 'F5';
+    return code.startsWith('Arrow') || code === 'Space' || code === 'Backspace' || code === 'F2' || code === 'F3' || code === 'F4' || code === 'F5';
   }
 
   private actionsFor(code: string): Action[] {

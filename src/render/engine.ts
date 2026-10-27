@@ -29,6 +29,9 @@ function patchedCSMLightsChunk(): string {
   return ORIGINAL_LIGHTS_BEGIN.replace(origTag, block + '\n' + endTag);
 }
 
+/** Graphics features the player can switch off live. */
+export type GfxToggle = 'shadows' | 'ao' | 'godrays' | 'bloom' | 'clouds' | 'grass' | 'foliage' | 'reflections' | 'smaa' | 'grain';
+
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
   quality: QualityName;
@@ -54,6 +57,13 @@ export class Engine {
   width = 1;
   height = 1;
   resScale = 1;
+  /** Dynamic resolution: a multiplier on the render scale, steered to hold the target frame time. */
+  drs = 1;
+  dynamicRes = false;
+  /** Live graphics switches (the panel / settings); see setToggle. */
+  readonly off = new Set<GfxToggle>();
+  private drsWin: number[] = [];
+  private drsNext = 0;
   time = 0;
   private csmMaterials = new WeakSet<THREE.Material>();
 
@@ -87,7 +97,7 @@ export class Engine {
   }
 
   get dpr(): number {
-    return Math.min(window.devicePixelRatio || 1, this.quality.dprCap) * this.quality.resScale * this.resScale;
+    return Math.min(window.devicePixelRatio || 1, this.quality.dprCap) * this.quality.resScale * this.resScale * this.drs;
   }
 
   resize(w: number, h: number): void {
@@ -248,6 +258,57 @@ export class Engine {
       s.position.set(fx + this.sunDir.x * 200, fy + this.sunDir.y * 200, fz + this.sunDir.z * 200);
       s.target.updateMatrixWorld();
     }
+  }
+
+  /**
+   * Hold a frame-time target by scaling resolution: drop quickly when more than 1 frame in 8 misses
+   * the target, climb slowly when frames are comfortably under it. Re-evaluated every 0.75 s;
+   * each change reallocates the post targets, so it never happens more often than that.
+   */
+  updateDynamicRes(dtMs: number, targetMs: number, nowMs: number): void {
+    if (!this.dynamicRes) {
+      if (this.drs !== 1) { this.drs = 1; this.resize(this.width, this.height); }
+      return;
+    }
+    if (dtMs > 0 && dtMs < 250) this.drsWin.push(dtMs);
+    if (nowMs < this.drsNext) return;
+    this.drsNext = nowMs + 750;
+    const w = this.drsWin;
+    this.drsWin = [];
+    if (w.length < 10) return;
+    const slow = w.filter((d) => d > targetMs * 1.1).length / w.length;
+    const sorted = [...w].sort((a, b) => a - b);
+    const p90 = sorted[Math.floor(sorted.length * 0.9)];
+    let next = this.drs;
+    if (slow > 0.12) next = Math.max(0.5, this.drs - (slow > 0.4 ? 0.12 : 0.06));
+    else if (p90 < targetMs * 0.75) next = Math.min(1, this.drs + 0.04);
+    if (Math.abs(next - this.drs) > 1e-3) { this.drs = next; this.resize(this.width, this.height); }
+  }
+
+  /** Switch one graphics feature on or off while the game runs. */
+  setToggle(t: GfxToggle, on: boolean): void {
+    if (on) this.off.delete(t); else this.off.add(t);
+    this.applyToggles();
+  }
+
+  /** Re-apply the live switches (after a level or theme load rebuilt the objects they act on). */
+  applyToggles(): void {
+    const on = (t: GfxToggle) => !this.off.has(t);
+    for (const l of this.csm?.lights ?? (this.sun ? [this.sun] : [])) l.castShadow = on('shadows');
+    const p = this.post;
+    if (p) {
+      if (p.ao) p.ao.enabled = on('ao');
+      p.setEffect(p.godrays, on('godrays'));
+      p.setEffect(p.bloom, on('bloom'));
+      p.setEffect(p.noise, on('grain'));
+      p.setEffect(p.ca, on('grain'));
+      if (p.smaaPass) p.smaaPass.enabled = on('smaa');
+    }
+    if (this.sky) this.sky.cloudsEnabled = this.quality.clouds && on('clouds');
+    this.scene.traverse((o) => {
+      if (o.name === 'grass') o.visible = on('grass');
+      if (o.name === 'trees-blossom' || o.name === 'trees-bark' || o.name === 'waterfalls' || o.name === 'birds') o.visible = on('foliage');
+    });
   }
 
   render(dt: number): void {

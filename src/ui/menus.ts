@@ -97,6 +97,7 @@ export interface MenuHooks {
   nextLevel: () => void;
   setSkin: (id: string) => void;
   changeSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
+  openGfx: () => void;
   sound: (s: 'hover' | 'click' | 'back' | 'medal' | 'record' | 'tick') => void;
 }
 
@@ -307,7 +308,8 @@ export class Menus {
     section('Graphics');
     choice('Quality', 'quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]);
     slider('Resolution scale', 'resScale', 0.5, 1, 0.05, pct);
-    choice('Frame rate cap', 'fpsCap', [[60, '60'], [120, '120'], [0, 'Unlimited']]);
+    choice('Frame rate cap', 'fpsCap', [[30, '30'], [60, '60'], [120, '120'], [0, 'Unlimited']]);
+    toggle('Dynamic resolution', 'dynamicRes');
     toggle('Fullscreen', 'fullscreen');
     toggle('Show FPS', 'showFps');
     section('Camera & controls');
@@ -337,6 +339,7 @@ export class Menus {
     this.button(s, panel, 'Resume', () => this.h.resume());
     this.button(s, panel, 'Restart', () => this.h.restart());
     this.button(s, panel, 'Settings', () => this.show('settings', true));
+    this.button(s, panel, 'Graphics panel (F2)', () => this.h.openGfx());
     this.button(s, panel, 'Quit to Menu', () => this.h.quitToMenu());
   }
 

@@ -87,7 +87,7 @@ export class LevelView {
       const name = names[mi];
       const p = bg.getAttribute('position').array as Float32Array;
       const n = bg.getAttribute('normal').array as Float32Array;
-      const col = q.bakeAO ? bakeVertexAO(p, n, occ, { rays: q.aoRays, dist: 3.5, bounce }) : new Float32Array(p.length).fill(1);
+      const col = q.bakeAO ? await bakeVertexAO(p, n, occ, { rays: q.aoRays, dist: 3.5, bounce }) : new Float32Array(p.length).fill(1);
       bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const mat = await this.mats.get(name);
       const mesh = new THREE.Mesh(bg, mat);

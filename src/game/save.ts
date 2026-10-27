@@ -4,7 +4,7 @@
 
 import type { QualityName } from '../render/quality';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold' | 'diamond';
 export const MEDALS: Medal[] = ['none', 'bronze', 'silver', 'gold', 'diamond'];
@@ -12,7 +12,11 @@ export const MEDALS: Medal[] = ['none', 'bronze', 'silver', 'gold', 'diamond'];
 export interface Settings {
   quality: QualityName;
   resScale: number; // multiplier on the preset's resolution scale (0.5–1)
-  fpsCap: 0 | 60 | 120; // 0 = unlimited (vsync)
+  fpsCap: 0 | 30 | 60 | 120; // 0 = unlimited (vsync)
+  /** Scale resolution automatically to hold the frame-rate target (the cap, or 60). */
+  dynamicRes: boolean;
+  /** Graphics features switched off in the graphics panel. */
+  gfxOff: string[];
   fullscreen: boolean;
   fov: number;
   mouseSensitivity: number;
@@ -32,8 +36,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   quality: 'high', resScale: 1, fpsCap: 0, fullscreen: false, fov: 80, mouseSensitivity: 1, stickSensitivity: 1, invertY: false,
-  autoFollow: false, cameraShake: true, motionBlur: true, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.8, showFps: false,
-  showSpeed: false, ghost: true, autoRepeatJump: false,
+  autoFollow: false, cameraShake: true, motionBlur: true, masterVolume: 0.8, musicVolume: 0.6, sfxVolume: 0.8, showFps: true,
+  showSpeed: false, dynamicRes: true, gfxOff: [], ghost: true, autoRepeatJump: false,
 };
 
 export interface LevelRecord {
@@ -52,7 +56,7 @@ export interface SaveData {
 }
 
 export function defaultSave(): SaveData {
-  return { version: SAVE_VERSION, settings: { ...DEFAULT_SETTINGS }, levels: {}, skin: 'steel', unlockedSkins: ['steel', 'catseye'] };
+  return { version: SAVE_VERSION, settings: { ...DEFAULT_SETTINGS, gfxOff: [] }, levels: {}, skin: 'steel', unlockedSkins: ['steel', 'catseye'] };
 }
 
 export function emptyRecord(): LevelRecord {
@@ -88,6 +92,10 @@ export function migrateSave(raw: unknown): SaveData {
       };
     }
   }
+  // v4 shows the FPS counter by default (it was off and easy to miss)
+  if (v < 4) d.settings.showFps = true;
+  if (!Array.isArray(d.settings.gfxOff)) d.settings.gfxOff = [];
+  else d.settings.gfxOff = d.settings.gfxOff.filter((x) => typeof x === 'string');
   // v3 made Wet Steel the default; saves still on the old default (Cat's-Eye) move to it
   if (typeof o.skin === 'string') d.skin = v < 3 && o.skin === 'catseye' ? 'steel' : o.skin;
   if (Array.isArray(o.unlockedSkins)) d.unlockedSkins = [...new Set(['steel', 'catseye', ...o.unlockedSkins.filter((s) => typeof s === 'string')])];

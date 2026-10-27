@@ -120,6 +120,7 @@ export class Play {
     // linear targets, which is the program variant used in play (compileAsync targets the canvas)
     this.vfx.prewarm(true);
     await e.renderer.compileAsync(e.scene, e.cam.camera);
+    (window as unknown as { __loadLog?: string[] }).__loadLog?.push(`${performance.now().toFixed(0)} compiled`);
     // one full frame first so shadow maps exist before the reflection cube samples them
     this.frame(0);
     e.render(0);
@@ -130,6 +131,7 @@ export class Play {
     e.scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     e.render(0);
     this.marble.updateCube(e.renderer, e.scene, true);
+    (window as unknown as { __loadLog?: string[] }).__loadLog?.push(`${performance.now().toFixed(0)} warm2`);
     for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
     this.vfx.prewarm(false);
     onProgress?.(1, 'Ready');

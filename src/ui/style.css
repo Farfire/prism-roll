@@ -221,3 +221,27 @@ canvas#view { position: absolute; inset: 0; width: 100%; height: 100%; display: 
 .hud-float { position: absolute; top: 64px; left: 120px; font-family: 'Inter', sans-serif; font-weight: 600; font-size: 22px; color: var(--accent); opacity: 0; text-shadow: 0 0 14px rgba(var(--accent-rgb), 0.7); }
 .hud-float.go { animation: floatUp 900ms var(--ease); }
 @keyframes floatUp { 0% { opacity: 0; transform: translateY(12px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+
+/* Graphics panel (F2): docked right, the game keeps running beside it */
+.gfx { position: absolute; top: 16px; right: 16px; bottom: 16px; width: 300px; z-index: 40; padding: 14px 16px; overflow-y: auto; pointer-events: auto; font-size: 13px; color: #f3ece2; }
+.gfx.hidden { display: none; }
+.gfx-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.gfx-title { font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px; color: var(--accent); }
+.gfx-x { background: none; border: 0; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
+.gfx-x:hover { opacity: 1; }
+.gfx-big { font-family: 'JetBrains Mono', monospace; font-size: 44px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.gfx-big small { font-size: 15px; opacity: 0.7; }
+.gfx-big.good { color: #8fe8ad; } .gfx-big.warn { color: #f2c45a; } .gfx-big.bad { color: #ff7a6a; }
+.gfx-detail { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; opacity: 0.8; line-height: 1.55; margin: 4px 0 8px; }
+.gfx-graph { width: 100%; height: 72px; display: block; border-radius: 6px; background: rgba(0, 0, 0, 0.28); }
+.gfx-sec { margin: 14px 0 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+.gfx-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.gfx-row input[type='range'] { flex: 1; accent-color: var(--accent); }
+.gfx-row input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px; }
+.gfx-row .num { font-family: 'JetBrains Mono', monospace; min-width: 38px; text-align: right; }
+.gfx-row.seg { gap: 4px; }
+.gfx-seg { flex: 1; padding: 6px 0; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; cursor: pointer; }
+.gfx-seg:hover { background: rgba(255, 255, 255, 0.12); }
+.gfx-seg.on { background: rgba(var(--accent-rgb), 0.25); border-color: rgba(var(--accent-rgb), 0.8); }
+.gfx-foot { margin-top: 12px; font-size: 11px; opacity: 0.5; }
+.gfx-open-btn { position: absolute; bottom: 20px; left: 20px; z-index: 30; pointer-events: auto; padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(20,18,16,0.45); color: #f3ece2; font: 12px 'Inter', sans-serif; cursor: pointer; backdrop-filter: blur(8px); }

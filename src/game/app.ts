@@ -7,6 +7,8 @@ import { Hud } from '../ui/hud';
 import { Play } from './play';
 import { LEVELS, levelById } from '../levels';
 import type { QualityName } from '../render/quality';
+import { GfxPanel } from '../ui/gfxpanel';
+import type { GfxToggle } from '../render/engine';
 import { PHYS, SURFACE_IDS } from '../physics/constants';
 import { decodeReplay, encodeReplay, type Replay } from './replay';
 import { Menus, type NavAction } from '../ui/menus';
@@ -30,6 +32,8 @@ export class App {
   private loadingLabel!: HTMLElement;
   private last = 0;
   private debugOn = false;
+  private gfx!: GfxPanel;
+  private frameMsAcc = 0;
   private showFps = false;
   private fpsAcc = 0;
   private fpsFrames = 0;
@@ -73,10 +77,14 @@ export class App {
     window.addEventListener('pointerdown', kick);
     window.addEventListener('keydown', kick);
     window.addEventListener('focus', () => { if (this.mode !== 'paused') this.audio.duck(false); });
-    const quality = (params.get('quality') as QualityName) || this.save.settings.quality;
+    // a preset picked in the graphics panel wins over a ?quality= launch parameter (automation)
+    let picked: string | null = null;
+    try { picked = sessionStorage.getItem('prism-quality'); } catch { /* none */ }
+    const quality = (picked as QualityName) || (params.get('quality') as QualityName) || this.save.settings.quality;
     this.engine = new Engine({ canvas: this.canvas, quality });
     this.input = new Input(this.canvas);
     this.hud = new Hud(this.root);
+    this.buildGfxPanel();
     this.buildLoading();
     this.buildMenus();
     this.applySettings();
@@ -84,7 +92,7 @@ export class App {
     // auto-pause on focus loss or when the pointer lock is dropped (Esc while locked)
     window.addEventListener('blur', () => { this.audio.duck(true); this.autoPause(); });
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.mode === 'play' && !this.direct) {
+      if (!document.pointerLockElement && this.mode === 'play' && !this.direct && !this.gfx.open) {
         this.autoPause();
         this.ignorePauseUntil = performance.now() + 250;
       }
@@ -96,10 +104,18 @@ export class App {
     await document.fonts.ready;
     const levelId = params.get('level');
     this.direct = !!levelId;
+    let resume: string | null = null;
+    try { resume = sessionStorage.getItem('prism-resume'); sessionStorage.removeItem('prism-resume'); } catch { /* none */ }
     if (levelId) {
       await this.loadLevel(levelId);
       this.mode = 'play';
       this.startPlaying(false);
+    } else if (resume && LEVELS.some((l) => l.id === resume)) {
+      // back from a graphics-preset change: straight into the same level, panel open
+      await this.loadLevel(resume);
+      this.mode = 'play';
+      this.startPlaying(false);
+      this.toggleGfx(true);
     } else {
       await this.loadLevel(this.lastPlayedLevel());
       this.toMenu();
@@ -135,6 +151,7 @@ export class App {
         this.applySkin();
       },
       changeSetting: (k, v) => this.changeSetting(k, v),
+      openGfx: () => { this.resume(); this.toggleGfx(true); },
       sound: (s) => this.audio.play(s),
     });
   }
@@ -164,6 +181,11 @@ export class App {
       this.engine.resize(window.innerWidth, window.innerHeight);
     }
     this.showFps = st.showFps;
+    this.engine.dynamicRes = st.dynamicRes && !this.direct;
+    this.engine.off.clear();
+    for (const t of st.gfxOff) this.engine.off.add(t as GfxToggle);
+    this.engine.applyToggles();
+    if (this.play) this.play.marble.cubeEvery = this.engine.off.has('reflections') ? 0 : this.engine.quality.cubeEvery;
     if (this.muted) this.audio.setVolumes(0, 0, 0);
     else this.audio.setVolumes(st.masterVolume, st.musicVolume, st.sfxVolume);
     this.hud.fps.classList.toggle('hidden', !this.debugOn && !this.showFps);
@@ -235,6 +257,46 @@ export class App {
     this.input.wantLock = !this.direct;
     if (!this.direct) this.input.requestLock();
     document.body.classList.add('playing');
+  }
+
+  private buildGfxPanel(): void {
+    const st = () => this.save.settings;
+    const persist = () => void writeSave(this.save);
+    this.gfx = new GfxPanel(this.root, {
+      quality: () => this.engine.quality.name,
+      setQuality: (q) => {
+        st().quality = q;
+        // the pipeline is rebuilt from scratch: reload straight back into this level, panel open
+        const id = this.play?.level.def.id;
+        // (the window refuses navigation, so carry the level through sessionStorage and reload)
+        try {
+          sessionStorage.setItem('prism-quality', q);
+          if (id && !this.direct) sessionStorage.setItem('prism-resume', id);
+        } catch { /* resume is optional */ }
+        void writeSave(this.save).then(() => location.reload());
+      },
+      resScale: () => st().resScale,
+      setResScale: (v) => { st().resScale = v; persist(); this.applySettings(); },
+      fpsCap: () => st().fpsCap,
+      setFpsCap: (v) => { st().fpsCap = v; persist(); },
+      dynamicRes: () => st().dynamicRes,
+      setDynamicRes: (on) => { st().dynamicRes = on; persist(); this.applySettings(); },
+      isOn: (t) => !st().gfxOff.includes(t),
+      setToggle: (t, on) => {
+        st().gfxOff = st().gfxOff.filter((x) => x !== t).concat(on ? [] : [t]);
+        persist();
+        this.applySettings();
+      },
+      close: () => this.toggleGfx(false),
+    });
+  }
+
+  private toggleGfx(on = !this.gfx.open): void {
+    this.gfx.show(on);
+    // the panel has its own, larger readout
+    this.hud.fps.classList.toggle('hidden', on || (!this.debugOn && !this.showFps));
+    // the cursor is needed for the panel; the game keeps running (keyboard still drives it)
+    if (on) this.input.releaseLock();
   }
 
   private autoPause(): void {
@@ -325,6 +387,7 @@ export class App {
   }
 
   private setLoading(f: number, label: string): void {
+    if ((window as unknown as { __loadLog?: string[] }).__loadLog) (window as unknown as { __loadLog: string[] }).__loadLog.push(`${performance.now().toFixed(0)} ${label}`);
     this.loadingBar.style.width = `${Math.round(f * 100)}%`;
     this.loadingLabel.textContent = label;
   }
@@ -354,6 +417,7 @@ export class App {
     p.onSound = (type, a, b, pos) => this.audio.play(type, a, b, pos);
     await p.load(def, (f, l) => this.setLoading(f, l));
     this.play = p;
+    this.applySettings();
     this.lastFinish = null;
     this.loading.classList.add('fade');
   }
@@ -371,6 +435,7 @@ export class App {
       return;
     }
     if (p && p.playback && this.mode === 'play' && (a === 'pause' || a === 'back')) { this.toMenu(); return; }
+    if (a === 'gfx') { this.toggleGfx(); return; }
     if (a === 'debug') { this.debugOn = !this.debugOn; this.hud.debug.classList.toggle('hidden', !this.debugOn); this.hud.fps.classList.toggle('hidden', !this.debugOn && !this.showFps); }
     if (!p) return;
     if (a === 'slowmo' && this.debugOn) p.timeScale = p.timeScale === 1 ? 0.25 : 1;
@@ -394,6 +459,9 @@ export class App {
     if (this.fixedDt > 0) dt = this.fixedDt;
     dt = Math.max(0, Math.min(dt, 0.1)); // the first rAF timestamp can predate performance.now() at boot
     this.frameTimes.push(dt * 1000);
+    this.frameMsAcc += dt * 1000;
+    this.gfx.pushFrame(dt * 1000);
+    this.engine.updateDynamicRes(dt * 1000, cap > 0 ? 1000 / cap : 1000 / 60, now);
     if (this.frameTimes.length > 6000) this.frameTimes.shift();
     if (dt > 0.022 && this.spikeLog.length < 200) this.spikeLog.push({ ms: Math.round(dt * 1000), tick: this.play?.session.tick ?? -1, cpu: this.lastCpu });
     this.input.pollPad();
@@ -429,7 +497,15 @@ export class App {
     this.fpsAcc += dt;
     this.fpsFrames++;
     if (this.fpsAcc >= 0.5) {
-      if (this.debugOn || this.showFps) this.hud.fps.textContent = `${Math.round(this.fpsFrames / this.fpsAcc)} fps`;
+      const fps = this.fpsFrames / this.fpsAcc, avg = this.frameMsAcc / this.fpsFrames;
+      if (this.debugOn || this.showFps) this.hud.fps.textContent = `${Math.round(fps)} fps · ${avg.toFixed(1)} ms${this.gfx.open ? '' : ' · F2 graphics'}`;
+      if (this.gfx.open) {
+        const recent = this.frameTimes.slice(-240).sort((x, y) => x - y);
+        const r = this.engine.renderer, c = r.domElement;
+        const cap = this.save.settings.fpsCap;
+        this.gfx.update({ fps, avgMs: avg, lowMs: recent[Math.floor(recent.length * 0.99)] ?? avg, width: c.width, height: c.height, drs: this.engine.drs, draws: r.info.render.calls, tris: r.info.render.triangles }, cap > 0 ? 1000 / cap : 1000 / 60);
+      }
+      this.frameMsAcc = 0;
       this.fpsAcc = 0;
       this.fpsFrames = 0;
     }

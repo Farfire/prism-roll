@@ -101,3 +101,13 @@ A fresh-context reviewer looked at all 61 High shots. Verdicts: Golden Causeway 
 - Crystals looked like opaque candy: a fake-translucency shader (dark body, glow at grazing angles, glossy). Partial. ✅
 - Starfall mountains desaturated. ✅
 Open from review #4: cloud-sea blotches and a hard horizon, island slab-on-spike transitions (rock skirts, roots), a planet limb for Starfall, a finish beacon cone, closed pendulum bobs, plaque styling, Rain City streak rain and street lights.
+
+## 2026-10-27 — "Very slow, like 10 fps" (user report)
+Reproduced in the packaged app (fullscreen, per-second FPS from launch). The slow part was **loading**: 1–12 fps for 2–3 s around a 3–4 s frozen frame. Golden Causeway spent about 4 s of its 5.3 s load in the main-thread AO bake. Gameplay itself was 66–80 fps fullscreen High, with periodic 20–29 ms frames.
+Fixes:
+- **AO bake**: chunked, yielding through MessageChannel (setTimeout's 4 ms clamp cost 25%), exact numeric weld keys instead of strings, and results cached in IndexedDB. Cached loads take about 1.2 s (GC was 5.3 s). The first-ever load no longer freezes the screen.
+- **Dynamic resolution** (Settings, default on): steers the render scale between 50% and 100% to hold the frame-cap target (60 by default). Fullscreen High, Floating Gardens: 72–106 fps at 82% scale. Ultra, Golden Causeway: 58–74 fps at 50%.
+- **FPS counter on by default** (save v4), showing fps and frame ms.
+- **Graphics panel (F2, or "Graphics panel" in the pause menu)**: docked right while the game keeps running. Live fps, avg/1%-low ms, render size, draws/tris, frame-time graph; presets; frame cap 30/60/120/max; dynamic resolution; a resolution slider; live switches for shadows, AO, god rays, bloom, clouds, marble reflections, grass, trees/waterfalls/birds, SMAA, grain/lens.
+- **Bug found**: the window's navigation guard also blocked `location.reload()`, so changing **Quality** in Settings never took effect until a restart. The guard now allows reloading the app's own page. Preset changes reload straight back into the same level with the panel open.
+- E2E 27/27 (new: the panel opens without pausing, switches apply live, a preset change reloads into the level).

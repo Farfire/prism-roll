@@ -126,6 +126,8 @@ export class PostChain {
   ca: ChromaticAberrationEffect;
   dof: DepthOfFieldEffect;
   private dofPass: EffectPass;
+  smaaPass: EffectPass | null = null;
+  private blendDefaults = new Map<Effect, BlendFunction>();
   private invVP = new THREE.Matrix4();
 
   constructor(
@@ -179,7 +181,7 @@ export class PostChain {
     const tonePass: Effect[] = q.bloom ? [this.bloom, this.tone, this.lut, this.vignette] : [this.tone, this.lut, this.vignette];
     this.composer.addPass(new EffectPass(camera, ...tonePass));
     this.smaa = new SMAAEffect({ preset: SMAAPreset.HIGH });
-    if (q.smaa) this.composer.addPass(new EffectPass(camera, this.smaa));
+    if (q.smaa) { this.smaaPass = new EffectPass(camera, this.smaa); this.composer.addPass(this.smaaPass); }
     this.noise = new NoiseEffect({ premultiply: true, blendFunction: BlendFunction.SCREEN });
     this.noise.blendMode.opacity.value = 0.035;
     this.ca = new ChromaticAberrationEffect({ offset: new THREE.Vector2(0.0009, 0.0006), radialModulation: true, modulationOffset: 0.55 });
@@ -202,6 +204,13 @@ export class PostChain {
     old?.dispose();
     this.bloom.intensity = theme.bloom ?? 0.55;
     if (this.godrays) (this.godrays as unknown as { blendMode: { opacity: { value: number } } }).blendMode.opacity.value = theme.godrays ?? 1;
+  }
+
+  /** Live on/off for an effect inside a merged pass (SKIP drops it from the compiled shader). */
+  setEffect(e: Effect | null, on: boolean): void {
+    if (!e) return;
+    if (!this.blendDefaults.has(e)) this.blendDefaults.set(e, e.blendMode.blendFunction);
+    e.blendMode.blendFunction = on ? this.blendDefaults.get(e)! : BlendFunction.SKIP;
   }
 
   setDof(on: boolean, focusDist = 10): void {

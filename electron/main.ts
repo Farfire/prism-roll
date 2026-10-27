@@ -1,6 +1,7 @@
 // Electron main process: hardened window, native fullscreen, app menu, save files in userData.
 import { app, BrowserWindow, Menu, ipcMain, shell, session } from 'electron';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
 
@@ -47,8 +48,15 @@ function createWindow(): BrowserWindow {
   win.loadFile(join(__dirname, '..', 'dist', 'index.html'), { query });
   if (!hidden) win.once('ready-to-show', () => win.show());
   if (process.env.PRISM_FULLSCREEN === '1') win.setFullScreen(true);
-  // never navigate away or open windows
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // never navigate away or open windows; reloading the game's own page is allowed (a graphics
+  // preset change rebuilds the render pipeline that way)
+  const indexPath = join(__dirname, '..', 'dist', 'index.html');
+  win.webContents.on('will-navigate', (e, url) => {
+    try {
+      if (new URL(url).protocol === 'file:' && fileURLToPath(url) === indexPath) return;
+    } catch { /* not a file URL */ }
+    e.preventDefault();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
