@@ -13,5 +13,6 @@ Project experiment index. No experiment records were present in this checkout at
 ## 2026-12-01 — Public repository safety audit
 
 - **Finding:** `PROMPT.md` is present in committed history (commits `619795e`, `cae1bcb`, `e2c1a7b`) and contains an internal build brief, private repository workflow instructions, a local checkout path, and personal machine and environment details.
+- **Scan result:** No provider credential patterns, credential assignments, or `.env` files were found. No non-public personal email or local user path was found; email/path pattern matches were public role addresses and the `/tmp/` segment in an npm registry URL.
 - **Decision:** Repository visibility remains private. Do not make it public until the committed internal material has been reviewed and removed from the history.
 - **Evidence:** `git log --all -- PROMPT.md`; current file [PROMPT.md](PROMPT.md).
