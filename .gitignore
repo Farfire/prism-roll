@@ -10,3 +10,6 @@ playwright-report/
 .asset-cache/
 dist-electron/
 shots/
+.env
+.env.*
+!.env.example

@@ -1,15 +1,34 @@
 # PRISM ROLL
 
-A cinematic 3D marble-rolling time-trial platformer for macOS. Roll a hand-blown glass marble across
-courses of real stone and brass floating above the clouds. Collect every gem to open the portal, then
-race to the finish for bronze, silver, gold, or a hidden diamond medal.
+![PRISM ROLL title screen](docs/screenshots/hero-menu.jpg)
 
-Built with TypeScript, Three.js (WebGL2), a custom deterministic marble physics engine and Electron.
+**A cinematic marble time-trial platformer set above the clouds.** Roll glass and stone courses, collect every gem, master each course's hazards, and race the clock for medals.
+
+## Screenshots
+
+| Clockwork Cathedral | Red Canyon |
+|---|---|
+| ![Clockwork Cathedral gameplay](docs/screenshots/clockwork-cathedral.jpg) | ![Red Canyon gameplay](docs/screenshots/red-canyon.jpg) |
+| Crystal Depths | Rain City |
+| ![Crystal Depths gravity-stone course](docs/screenshots/crystal-depths.jpg) | ![Rain City rooftop course](docs/screenshots/rain-city.jpg) |
+| Gem effect | Pause menu |
+| ![Gem collection effect](docs/screenshots/gem-effect.jpg) | ![In-game pause menu](docs/screenshots/pause-menu.jpg) |
+
+## The game
+
+PRISM ROLL has eight handcrafted courses with distinct materials, lighting, and mechanics: from sandstone half-pipes and floating gardens to moving platforms, pendulums, gravity stone, and a rooftop speed run. Collect every gem to open the finish portal. Your best run is saved with its replay, so you can race your own translucent ghost.
+
+### Highlights
+
+- Deterministic custom marble physics with a fixed 240 Hz simulation step.
+- Eight courses, each with a skill shortcut, checkpoints, collectibles, and medal times.
+- Glass marbles, real-time reflections, cinematic lighting, particles, and procedural audio.
+- Keyboard, mouse, and gamepad controls; adjustable graphics and accessibility settings.
+- Offline Electron app for macOS; the game makes no network requests.
 
 ## Play
 
-Download the `.dmg` from the GitHub releases, or build it yourself (below), then double-click
-**PRISM ROLL.app**. The app works offline and makes no network requests.
+Download the macOS app from [GitHub Releases](https://github.com/Farfire/prism-roll/releases), or run it locally from source. There is currently no hosted web demo.
 
 ### Controls
 
@@ -25,45 +44,24 @@ Download the `.dmg` from the GitHub releases, or build it yourself (below), then
 | Debug overlay | F3 (F4 slow-mo, F5 single step while F3 is open) | |
 | Fullscreen | Cmd+Ctrl+F | |
 
-Menus work with the mouse, the arrow keys with Enter/Esc, or the gamepad's d-pad with A/B.
+Menus work with the mouse, arrow keys and Enter/Esc, or the gamepad d-pad and A/B.
 
-### Courses
+## Run locally
 
-| # | Course | Features |
-|---|---|---|
-| 1 | Dawn Atelier | Tutorial: white marble and brass at sunrise, hint plaques, a first gap |
-| 2 | Golden Causeway | Travertine arches at golden hour, staircase, a narrowing beam, pedestal gaps, pendulums |
-| 3 | Red Canyon | Sandstone half-pipe, boost pads, banked turn, a boulder chute, a boosted gap |
-| 4 | Floating Gardens | Grassy islands, Super Jump, a Feather Fall glide shortcut, stepping stones |
-| 5 | Clockwork Cathedral | A shuttle platform, a sweeping arm, crusher pistons, collapsing tiles, giant gears |
-| 6 | Crystal Depths | Gravity stone: roll up a quarter-pipe onto a wall over a chasm; an ice bridge |
-| 7 | Rain City | Night rooftops: a boost chain, slick wet steel, a narrow beam, a Super Speed street jump |
-| 8 | Starfall | The finale: every mechanic, three checkpoints, a Super Jump into the finish |
-
-Each course has an optional skill shortcut. Courses unlock in order.
-
-### Rules
-
-- Collect **all gems** to unlock the finish portal, then roll into it.
-- The timer starts at **GO**, keeps running through respawns, and pauses with the game.
-- Medal times are shown on the finish screen. Diamond is hidden until you reach gold.
-- Your best run is saved with its replay and plays back as a translucent **ghost** (toggle in Settings).
-- Medals unlock new marbles (Marbles menu).
-
-## Build and run from source
-
-Requirements: macOS on Apple Silicon, Node 22, npm 10.
+Requirements: macOS on Apple Silicon, Node 22, and npm 10.
 
 ```bash
 npm install
+npm run dev
 ```
+
+Open the local URL printed by Vite (by default, `http://localhost:5173`). To launch the desktop app instead:
 
 ```bash
 npm run start
 ```
 
-`npm run start` builds the web bundle and the Electron shell, then launches the game. If Electron's
-binary is missing after install, run `node node_modules/electron/install.js`.
+`npm run start` builds the web bundle and Electron shell, then launches PRISM ROLL. If Electron's binary is missing after install, run `node node_modules/electron/install.js`.
 
 Build the double-clickable app and disk image into `release/`:
 
@@ -76,40 +74,65 @@ This produces `release/mac-arm64/PRISM ROLL.app` and `release/PRISM ROLL-<versio
 ## Test
 
 ```bash
+npm run typecheck
 npm run test:ci
+npm run build:web
 ```
 
-The headless suite (Vitest, no GPU) covers the physics, feel targets, adversarial edge cases, level
-validation and save data. It also re-simulates every level's **golden replay**, proving each level can
-be finished with all gems. CI runs it on every push.
+The headless Vitest suite covers physics, feel targets, adversarial cases, level validation, save data, and golden replay completion. CI runs it on pushes to `main` and pull requests.
 
-Local, GPU-dependent tools (Playwright driving Electron):
+Local GPU-dependent Playwright tools:
 
 | Command | What it does |
 |---|---|
-| `node tools/e2e.mjs [--dev]` | E2E on the packaged app (or the dev build): clean console, WebGL2, driving, restart, respawn, golden replay in the renderer, menu flow, audio |
-| `node tools/screenshots.mjs [--level id]` | Screenshot every level's camera poses to `shots/high` |
-| `node tools/menu-shots.mjs` / `node tools/vfx-shots.mjs` | Menu and effect screenshots |
-| `node tools/perf.mjs --quality high --uncapped [--visible --fullscreen]` | Frame-time distribution while playing each golden replay |
-| `npm run record` | Re-record golden replays with the autopilot bot (`PRISM_LEVEL=<id>` for one level) |
+| `node tools/e2e.mjs [--dev]` | Checks WebGL2, driving, restart, respawn, golden replay, menus, and audio in Electron |
+| `node tools/screenshots.mjs [--level id]` | Captures course camera poses to `shots/high` |
+| `node tools/menu-shots.mjs` / `node tools/vfx-shots.mjs` | Captures menus and visual effects |
+| `node tools/perf.mjs --quality high --uncapped [--visible --fullscreen]` | Measures frame times during golden replays |
+| `npm run record` | Re-records golden replays with the autopilot bot (`PRISM_LEVEL=<id>` for one level) |
+
+## Tech stack
+
+TypeScript, Three.js with WebGL2, a custom deterministic physics engine, Vite, Electron, Vitest, and Playwright. The UI is plain TypeScript, HTML, and CSS.
+
+## Courses
+
+| # | Course | Features |
+|---|---|---|
+| 1 | Dawn Atelier | Tutorial course, hint plaques, first gap |
+| 2 | Golden Causeway | Travertine arches, narrowing beam, pendulums |
+| 3 | Red Canyon | Sandstone half-pipe, boost pads, boulder chute |
+| 4 | Floating Gardens | Grassy islands, Super Jump, Feather Fall glide shortcut |
+| 5 | Clockwork Cathedral | Shuttle platform, sweeping arm, crusher pistons, collapsing tiles |
+| 6 | Crystal Depths | Gravity stone wall ride, ice bridge |
+| 7 | Rain City | Night rooftops, boost chain, slick steel, narrow beam |
+| 8 | Starfall | Finale with every mechanic, three checkpoints, Super Jump |
+
+Each course has an optional skill shortcut. Courses unlock in order.
+
+## Rules
+
+- Collect **all gems** to unlock the finish portal, then roll into it.
+- The timer starts at **GO**, keeps running through respawns, and pauses with the game.
+- Medal times are shown on the finish screen. Diamond is hidden until you reach gold.
+- Best runs are saved with their replays and can be played as translucent **ghosts** (toggle in Settings).
+- Medals unlock new marbles in the Marbles menu.
 
 ## Project layout
 
-```
-src/physics   deterministic marble physics (pure TS, 240 Hz fixed step, runs in Node)
+```text
+src/physics   deterministic marble physics (pure TypeScript, 240 Hz fixed step)
 src/game      rules, session, replays, ghosts, autopilot, save data, app shell
 src/level     level format, validation, procedural geometry builders
 src/levels    the level definitions
 src/render    engine, materials, sky and clouds, post chain, marble, items, particles and VFX
-src/audio     procedural Web Audio engine (rolling loop, SFX, generative score, ambience)
+src/audio     procedural Web Audio engine (rolling loop, sound effects, generative score, ambience)
 src/ui        HUD and menus
 electron      main process and preload bridge
-tests         unit and sim tests; replays/ holds the golden replays
-tools         asset fetcher, screenshot, E2E, perf and profiling runners
+tests         unit and simulation tests
+replays       golden replays
 ```
 
 ## Credits
 
-All textures, HDRIs and models are CC0 from Poly Haven and ambientCG (see `public/assets/manifest.json`
-and `LICENSES.md`). Fonts: Cinzel, Inter and JetBrains Mono (SIL OFL). Every sound is synthesized at
-runtime; there are no audio files.
+All textures, HDRIs, and models are CC0 from Poly Haven and ambientCG (see `public/assets/manifest.json` and `LICENSES.md`). Fonts: Cinzel, Inter, and JetBrains Mono (SIL OFL). Every sound is synthesized at runtime; there are no audio files.
