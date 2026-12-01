@@ -12,10 +12,16 @@ Project experiment index. No experiment records were present in this checkout at
 
 ## 2026-12-01 — Public repository safety audit
 
-- **Finding:** `PROMPT.md` is present in committed history (commits `619795e`, `cae1bcb`, `e2c1a7b`) and contains an internal build brief, private repository workflow instructions, a local checkout path, and personal machine and environment details.
-- **Scan result:** No provider credential patterns, credential assignments, or `.env` files were found. No non-public personal email or local user path was found; email/path pattern matches were public role addresses and the `/tmp/` segment in an npm registry URL.
-- **Decision:** Repository visibility remains private. Do not make it public until the committed internal material has been reviewed and removed from the history.
-- **Evidence:** `git log --all -- PROMPT.md`; current file [PROMPT.md](PROMPT.md).
+- **Finding:** The initial history audit found an internal build brief in the repository history.
+- **Scan result:** No provider credential patterns, credential assignments, or `.env` files were found. No non-public personal email or local user path was found; the email/path pattern matches were public role addresses and a registry URL segment.
+- **Decision:** The repository stayed private pending cleanup of the internal brief from all refs.
+- **Evidence:** The initial audit was recorded in the task log; sensitive brief contents and obsolete commit IDs are not retained here.
+
+## 2026-12-01 — History scrub
+
+- **Approach:** Rewrote all commit-bearing refs to remove the internal brief, removed it from the local checkpoint tree, deleted filter-branch backup refs, and refreshed both worktrees.
+- **Outcome:** Rewrote `main` and all tags, force-pushed them to `origin`, and verified a fresh mirror clone contains no `PROMPT.md` path in reachable history or objects. The remote `main` retains `README.md` and the seven existing screenshots; GitHub visibility is now public.
+- **Evidence:** `git log --all -- PROMPT.md` and the mirror clone path scan returned no matches; `git ls-tree` on remote `main` listed all seven screenshot files; GitHub reports `PUBLIC`.
 
 ## 2026-12-01 — README screenshot refresh
 
