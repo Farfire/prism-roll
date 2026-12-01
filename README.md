@@ -6,13 +6,13 @@
 
 ## Screenshots
 
-| Clockwork Cathedral | Red Canyon |
+| Glass marble reflections | Golden Causeway's sunset shadows |
 |---|---|
-| ![Clockwork Cathedral gameplay](docs/screenshots/clockwork-cathedral.jpg) | ![Red Canyon gameplay](docs/screenshots/red-canyon.jpg) |
-| Crystal Depths | Rain City |
-| ![Crystal Depths gravity-stone course](docs/screenshots/crystal-depths.jpg) | ![Rain City rooftop course](docs/screenshots/rain-city.jpg) |
-| Gem effect | Pause menu |
-| ![Gem collection effect](docs/screenshots/gem-effect.jpg) | ![In-game pause menu](docs/screenshots/pause-menu.jpg) |
+| ![Clouds and the course reflected in the glass marble, with its shadow on the stone](docs/screenshots/glass-marble-reflection.jpg) | ![Golden light and long column shadows across the causeway](docs/screenshots/golden-causeway-colonnade.jpg) |
+| Brass pendulums | Sunrise over the clouds |
+| ![Polished brass pendulums over a sunlit course](docs/screenshots/golden-causeway-pendulums.jpg) | ![Dawn Atelier's marble and brass course at sunrise](docs/screenshots/dawn-atelier-ramp.jpg) |
+| Floating Gardens | Reflective marble in the gardens |
+| ![Floating garden islands above the clouds](docs/screenshots/floating-gardens.jpg) | ![A reflective glass marble in the garden grass](docs/screenshots/floating-gardens-marble.jpg) |
 
 ## The game
 
