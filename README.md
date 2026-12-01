@@ -13,6 +13,12 @@
 | ![Polished brass pendulums over a sunlit course](docs/screenshots/golden-causeway-pendulums.jpg) | ![Dawn Atelier's marble and brass course at sunrise](docs/screenshots/dawn-atelier-ramp.jpg) |
 | Floating Gardens | Reflective marble in the gardens |
 | ![Floating garden islands above the clouds](docs/screenshots/floating-gardens.jpg) | ![A reflective glass marble in the garden grass](docs/screenshots/floating-gardens-marble.jpg) |
+| Red Canyon half-pipe | Rain City at night |
+| ![The red sandstone half-pipe and glowing gem in Red Canyon](docs/screenshots/red-canyon--halfpipe.jpg) | ![Rain City rooftops, lit windows, and rain at night](docs/screenshots/rain-city--start.jpg) |
+| Crystal Depths | Clockwork Cathedral |
+| ![Blue crystal formations and the cavern path in Crystal Depths](docs/screenshots/crystal-depths--hall.jpg) | ![A sweeping hazard crossing the sunlit Clockwork Cathedral course](docs/screenshots/clockwork-cathedral--sweeper.jpg) |
+| Starfall pendulums | |
+| ![Brass pendulums beneath the arches in Starfall](docs/screenshots/starfall--pendulums.jpg) | |
 
 ## The game
 
